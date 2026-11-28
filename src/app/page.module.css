@@ -4,3 +4,30 @@
   justify-content: space-between;
   gap: 16px;
 }
+
+/* Содержимое вкладки — колонка секций с тем же шагом, что у страницы, и мягкое появление. */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  animation: tabIn 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes tabIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (max-width: 720px) {
+  .content {
+    gap: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content {
+    animation: none;
+  }
+}

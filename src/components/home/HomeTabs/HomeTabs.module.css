@@ -1,8 +1,8 @@
-/* Белая подложка, выбранная половина — синяя. На широком экране не растягивается. */
+/* Подложка и синяя «таблетка», которая переезжает под выбранную вкладку. */
 .tabs {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
   width: 100%;
   max-width: 460px;
   padding: 4px;
@@ -10,7 +10,19 @@
   background: var(--color-surface);
 }
 
+.indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 2);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 .tab {
+  position: relative;
   height: 44px;
   border-radius: var(--radius-md);
   display: flex;
@@ -19,15 +31,20 @@
   font-size: 15px;
   font-weight: 800;
   color: var(--color-ink-soft);
-  transition: background 0.2s ease, color 0.2s ease;
+  transition: color 0.3s ease;
 }
 
-.tab:hover {
-  background: var(--color-surface-muted);
+.tab:not(.active):hover {
+  color: var(--color-ink);
 }
 
-.active,
-.active:hover {
-  background: var(--color-accent);
+.active {
   color: var(--color-on-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator,
+  .tab {
+    transition: none;
+  }
 }

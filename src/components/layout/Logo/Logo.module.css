@@ -26,7 +26,20 @@
 }
 
 .barShort {
+  position: relative;
   height: 0.46em;
   margin: 0 0.06em 0 0.03em;
   background: #22c3e6;
+}
+
+/* Красная точка эфира над низкой полоской — как на иконке. */
+.barShort::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.06em);
+  width: 0.12em;
+  height: 0.12em;
+  border-radius: 50%;
+  background: #d9303a;
 }

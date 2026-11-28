@@ -123,8 +123,12 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Страница — колонка на всю высоту окна: подвал всегда прижат к низу, даже когда содержимого мало. */
 body {
   margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);

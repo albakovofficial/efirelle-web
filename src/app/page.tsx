@@ -16,7 +16,7 @@ import styles from "./page.module.css";
 
 /** Эфиров на странице «Рекомендаций». */
 const LIVE_PAGE_SIZE = 24;
-/** Сколько идущих эфиров предложить, пока ваши каналы не в эфире. */
+/** Сколько рекомендованных эфиров показать блоком во вкладке «Отслеживаемые». */
 const SUGGESTED_LIVE = 6;
 
 interface HomeProps {
@@ -40,11 +40,14 @@ export default async function HomePage({ searchParams }: HomeProps) {
       <div className={styles.top}>
         <HomeTabs active={tab} />
       </div>
-      {tab === "following" ? (
-        <FollowingTab feed={feed} live={following} signedIn={viewer !== null} />
-      ) : (
-        <RecommendedTab page={Math.max(1, Number(params.page) || 1)} signedIn={viewer !== null} />
-      )}
+      {/* Новая вкладка мягко проявляется (key — чтобы анимация шла при каждой смене). */}
+      <div key={tab} className={styles.content}>
+        {tab === "following" ? (
+          <FollowingTab feed={feed} live={following} signedIn={viewer !== null} />
+        ) : (
+          <RecommendedTab page={Math.max(1, Number(params.page) || 1)} signedIn={viewer !== null} />
+        )}
+      </div>
     </PageShell>
   );
 }
@@ -73,8 +76,11 @@ function PopularClips({ clips }: { clips: Clip[] }) {
 }
 
 async function FollowingTab({ feed, live, signedIn }: { feed: HomeFeed; live: Stream[]; signedIn: boolean }) {
-  // Ваши каналы не в эфире — сразу показываем, кто в эфире сейчас, чтобы страница не была пустой.
-  const suggested = live.length === 0 ? (await getRecommendedStreams(0, SUGGESTED_LIVE)).streams : [];
+  // Блок «Рекомендуем»: идущие эфиры, кроме тех, что уже показаны выше как ваши.
+  const shown = new Set(live.map((stream) => stream.id));
+  const suggested = (await getRecommendedStreams(0, SUGGESTED_LIVE + live.length)).streams
+    .filter((stream) => !shown.has(stream.id))
+    .slice(0, SUGGESTED_LIVE);
 
   return (
     <>
@@ -93,7 +99,7 @@ async function FollowingTab({ feed, live, signedIn }: { feed: HomeFeed; live: St
         <QuietBanner
           subtitle={
             suggested.length > 0
-              ? "Пришлём уведомление, когда ваши каналы начнут трансляцию. А пока — кто в эфире прямо сейчас"
+              ? "Пришлём уведомление, когда ваши каналы начнут трансляцию. А пока — рекомендации ниже"
               : "Пришлём уведомление, когда ваши каналы начнут трансляцию"
           }
           actions={[{ label: "Начать свой эфир", href: "/studio" }]}
@@ -101,7 +107,12 @@ async function FollowingTab({ feed, live, signedIn }: { feed: HomeFeed; live: St
       )}
 
       {suggested.length > 0 && (
-        <Section id="live-now" title="Сейчас в эфире" action={{ label: "Все рекомендации", href: "/?tab=recommended" }}>
+        <Section
+          id="recommended"
+          title="Рекомендуем"
+          subtitle="Идут прямо сейчас — подобрали по тому, что вы смотрите"
+          action={{ label: "Все рекомендации", href: "/?tab=recommended" }}
+        >
           <BigStreams streams={suggested} />
         </Section>
       )}
