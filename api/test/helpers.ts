@@ -10,6 +10,7 @@ import { migrate } from "../src/db/migrate.js";
 import type { Mail, Mailer } from "../src/lib/mailer.js";
 import { Uploads } from "../src/lib/uploads.js";
 import type { LiveService } from "../src/modules/media/service.js";
+import type { CaptureFrame } from "../src/modules/media/thumbnails.js";
 import type { ApnsPush, PushDevice, PushResult, PushSender } from "../src/modules/push/apns.js";
 import { ChatHub } from "../src/realtime/hub.js";
 
@@ -27,7 +28,7 @@ export interface TestApp {
 }
 
 /** Приложение на чистой базе: схема пересоздаётся перед каждым набором тестов. */
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(options: { captureFrame?: CaptureFrame } = {}): Promise<TestApp> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("Для тестов нужна DATABASE_URL");
   const db = new Database(databaseUrl);
@@ -67,7 +68,7 @@ export async function createTestApp(): Promise<TestApp> {
     close() {},
   };
   const ctx: AppContext = { config, db, hub: new ChatHub(), mailer, pushTransport, uploads: new Uploads(config.uploadDir, config.publicUrl) };
-  const { app, services } = await buildApp(ctx);
+  const { app, services } = await buildApp(ctx, { captureFrame: options.captureFrame });
   await app.ready();
   return {
     app,

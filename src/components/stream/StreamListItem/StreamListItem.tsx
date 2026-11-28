@@ -11,7 +11,7 @@ export function StreamListItem({ stream, highlighted = false }: { stream: Stream
   return (
     <Link href={channelHref(stream.channel.slug)} className={`${styles.item} ${highlighted ? styles.highlighted : ""}`}>
       <span className={styles.thumb}>
-        <Thumbnail tone={stream.tone} ratio="free" radius="md">
+        <Thumbnail tone={stream.tone} image={stream.thumbnailUrl} ratio="free" radius="md">
           <span className={styles.badge}><LiveBadge short size="sm" /></span>
         </Thumbnail>
       </span>

@@ -2,6 +2,7 @@ import type { Config } from "../../config.js";
 import type { Database, Queryable } from "../../db/database.js";
 import { initials } from "../../lib/text.js";
 import type { ChatHub } from "../../realtime/hub.js";
+import type { Thumbnails } from "../media/thumbnails.js";
 import { VARIANTS, type Transcoder } from "../media/transcoder.js";
 
 /** Строка канала вместе с владельцем и категорией. */
@@ -50,6 +51,8 @@ export interface StreamDto {
   paused: boolean;
   /** Доступные качества; первое — исходное. 720p и 480p — только когда идёт перекодирование. */
   qualities: { label: string; url: string }[];
+  /** Свежий кадр эфира (обновляется раз в минуту); `null` — пока нет, показываем обложку цвета категории. */
+  thumbnailUrl: string | null;
 }
 
 export interface ChannelStatusDto {
@@ -74,6 +77,7 @@ export class ChannelRepository {
     private readonly hub: ChatHub,
     private readonly config: Config,
     private readonly transcoder: Transcoder,
+    private readonly thumbnails?: Thumbnails,
   ) {}
 
   toChannel(row: ChannelRow): ChannelDto {
@@ -106,6 +110,7 @@ export class ChannelRepository {
       tone: row.category_tone,
       playbackUrl: `${this.config.publicUrl}/hls/live/${row.username}/index.m3u8`,
       paused: row.paused_at !== null,
+      thumbnailUrl: this.thumbnails?.url(row.username) ?? null,
       qualities: [
         { label: "Источник", url: `${this.config.publicUrl}/hls/live/${row.username}/index.m3u8` },
         ...(this.transcoder.isActive(row.username)

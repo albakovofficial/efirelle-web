@@ -13,7 +13,7 @@ export function StreamCard({ stream }: { stream: Stream }) {
   const { channel } = stream;
   return (
     <Link href={channelHref(channel.slug)} className={styles.card}>
-      <Thumbnail tone={stream.tone}>
+      <Thumbnail tone={stream.tone} image={stream.thumbnailUrl}>
         <span className={styles.topLeft}><LiveBadge short size="sm" /></span>
         <span className={styles.bottomLeft}>
           <Badge variant="glass" size="sm">{formatCount(stream.viewers, VIEWER_FORMS)}</Badge>

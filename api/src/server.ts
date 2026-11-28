@@ -8,6 +8,8 @@ import { ChatHub } from "./realtime/hub.js";
 
 /** Как часто сверять идущие эфиры с медиасервером и записывать пики зрителей. */
 const RECONCILE_INTERVAL_MS = 30_000;
+/** Как часто проверять, кому пора обновить превью (сам кадр — раз в минуту на эфир). */
+const THUMBNAILS_INTERVAL_MS = 10_000;
 
 const config = loadConfig();
 const db = new Database(config.databaseUrl);
@@ -26,9 +28,13 @@ const timer = setInterval(() => {
   services.schedule.sendDueReminders().catch((error: unknown) => app.log.error(error));
   services.recordings.processPending().catch((error: unknown) => app.log.error(error));
 }, RECONCILE_INTERVAL_MS);
+const thumbnailsTimer = setInterval(() => {
+  services.thumbnails.refresh().catch((error: unknown) => app.log.error(error));
+}, THUMBNAILS_INTERVAL_MS);
 
 async function shutdown(): Promise<void> {
   clearInterval(timer);
+  clearInterval(thumbnailsTimer);
   await app.close();
   await db.close();
   process.exit(0);

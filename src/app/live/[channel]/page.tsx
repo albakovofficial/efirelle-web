@@ -16,8 +16,13 @@ export async function generateMetadata({ params }: WatchPageProps): Promise<Meta
   const watch = await getChannelWatch((await params).channel);
   if (!watch) return { title: "Канал не найден" };
   const { channel, stream } = watch;
+  // Кадр эфира — картинкой под ссылкой в Telegram, ВКонтакте и других мессенджерах.
   return stream
-    ? { title: `${channel.name} — ${stream.title}`, description: `${stream.category} · в эфире на Efirelle` }
+    ? {
+        title: `${channel.name} — ${stream.title}`,
+        description: `${stream.category} · в эфире на Efirelle`,
+        openGraph: stream.thumbnailUrl ? { images: [{ url: stream.thumbnailUrl, width: 640, height: 360 }] } : undefined,
+      }
     : { title: channel.name, description: `Канал ${channel.name} на Efirelle` };
 }
 

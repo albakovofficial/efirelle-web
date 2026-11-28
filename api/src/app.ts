@@ -15,6 +15,7 @@ import { ChatService } from "./modules/chat/service.js";
 import { registerDiscoveryRoutes } from "./modules/discovery/routes.js";
 import { registerMediaRoutes } from "./modules/media/routes.js";
 import { LiveService } from "./modules/media/service.js";
+import { Thumbnails, type CaptureFrame } from "./modules/media/thumbnails.js";
 import { Transcoder } from "./modules/media/transcoder.js";
 import { MomentService } from "./modules/moments/service.js";
 import { registerPredictionRoutes } from "./modules/predictions/routes.js";
@@ -42,10 +43,14 @@ export interface Services {
   schedule: ScheduleService;
   recordings: RecordingService;
   stats: StatsService;
+  thumbnails: Thumbnails;
 }
 
 /** Собирает приложение: плагины, определение пользователя, все модули. Используется сервером и тестами. */
-export async function buildApp(ctx: AppContext, options: { logger?: boolean } = {}): Promise<{ app: FastifyInstance; services: Services }> {
+export async function buildApp(
+  ctx: AppContext,
+  options: { logger?: boolean; captureFrame?: CaptureFrame } = {},
+): Promise<{ app: FastifyInstance; services: Services }> {
   const app = Fastify({
     logger: options.logger ?? false,
     // Доверяем только nginx на этой же машине: подделать адрес через X-Forwarded-For снаружи нельзя.
@@ -90,7 +95,8 @@ export async function buildApp(ctx: AppContext, options: { logger?: boolean } = 
   });
 
   const transcoder = new Transcoder(ctx);
-  const channels = new ChannelRepository(ctx.db, ctx.hub, ctx.config, transcoder);
+  const thumbnails = new Thumbnails(ctx, options.captureFrame);
+  const channels = new ChannelRepository(ctx.db, ctx.hub, ctx.config, transcoder, thumbnails);
   const moments = new MomentService(ctx, channels);
   const predictions = new PredictionService(ctx, moments);
   const moderation = new ModerationService(ctx);
@@ -123,5 +129,5 @@ export async function buildApp(ctx: AppContext, options: { logger?: boolean } = 
     transcoder.stopAll();
   });
 
-  return { app, services: { live, push, schedule, recordings, stats } };
+  return { app, services: { live, push, schedule, recordings, stats, thumbnails } };
 }
