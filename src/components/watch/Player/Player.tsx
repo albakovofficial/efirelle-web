@@ -60,6 +60,7 @@ export function Player({ stream, viewers, canClip, authorAway = false }: PlayerP
       <div ref={frameRef} className={styles.frame}>
         <Thumbnail tone={stream.tone} radius="lg">
           <HlsVideo
+            key={stream.id}
             ref={videoRef}
             src={source}
             muted={muted}

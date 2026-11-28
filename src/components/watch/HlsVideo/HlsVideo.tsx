@@ -22,6 +22,8 @@ interface HlsVideoProps {
 
 /** Попыток переподключиться к потоку — с паузой до 5 секунд это около полутора минут. */
 const MAX_NETWORK_RETRIES = 20;
+/** Сколько раз подряд пересоздать плеер с нуля, если поток не читается (медиасервер перезапустился, эфир начался заново). */
+const MAX_RESTARTS = 6;
 
 /**
  * Видео прямого эфира по HLS. Safari и iOS играют HLS сами,
@@ -38,6 +40,9 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
   const reloadRef = useRef<() => void>(() => {});
   const stopRef = useRef<() => void>(() => {});
   const frozenRef = useRef(frozen);
+  /** Плеер пересоздаётся с нуля, когда поток перестал читаться; счётчик сбрасывается, как только видео пошло. */
+  const [attempt, setAttempt] = useState(0);
+  const restartsRef = useRef(0);
 
   useImperativeHandle(ref, () => ({
     get element() {
@@ -61,12 +66,27 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
     let cleanup = () => {};
     setStatus("loading");
 
-    const onPlaying = () => setStatus("playing");
+    const onPlaying = () => {
+      restartsRef.current = 0;
+      setStatus("playing");
+    };
+    /** Последняя попытка: пересоздать плеер с нуля; не помогло несколько раз подряд — показываем ошибку. */
+    const restart = () => {
+      if (destroyed) return;
+      if (restartsRef.current >= MAX_RESTARTS) {
+        setStatus("error");
+        return;
+      }
+      restartsRef.current += 1;
+      setTimeout(() => {
+        if (!destroyed) setAttempt((value) => value + 1);
+      }, Math.min(1500 * restartsRef.current, 6000));
+    };
     video.addEventListener("playing", onPlaying);
 
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
       const onError = () => {
-        if (!frozenRef.current) setStatus("error");
+        if (!frozenRef.current) restart();
       };
       video.addEventListener("error", onError);
       video.src = src;
@@ -119,7 +139,8 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
             if (mediaRecoveries === 2) hls.swapAudioCodec();
             hls.recoverMediaError();
           } else {
-            setStatus("error");
+            hls.stopLoad();
+            restart();
           }
         });
         hls.on(Hls.Events.FRAG_LOADED, () => {
@@ -155,7 +176,7 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
       video.removeEventListener("playing", onPlaying);
       cleanup();
     };
-  }, [src]);
+  }, [src, attempt]);
 
   // Автор пропал — замираем на последнем кадре; вернулся — продолжаем с живого края.
   useEffect(() => {
@@ -179,7 +200,7 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
         void video.play().catch(() => undefined);
       }
     });
-  }, [paused, src]);
+  }, [paused, src, attempt]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.muted = muted;
