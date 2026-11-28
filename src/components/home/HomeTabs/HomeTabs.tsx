@@ -1,22 +1,21 @@
 import Link from "next/link";
 import styles from "./HomeTabs.module.css";
 
-export type HomeTab = "following" | "live" | "clips";
+export type HomeTab = "following" | "recommended";
 
 const TABS: { id: HomeTab; label: string }[] = [
-  { id: "following", label: "Отслеживаемое" },
-  { id: "live", label: "В эфире" },
-  { id: "clips", label: "Клипы" },
+  { id: "following", label: "Отслеживаемые" },
+  { id: "recommended", label: "Рекомендации" },
 ];
 
-/** Вкладки главной таблетками: выбранная — синяя. Ссылки, чтобы вкладку можно было открыть и переслать. */
+/** Переключатель главной: «Отслеживаемые · Рекомендации», как в приложении. Ссылки — вкладку можно открыть и переслать. */
 export function HomeTabs({ active }: { active: HomeTab }) {
   return (
     <nav className={styles.tabs} aria-label="Разделы главной">
       {TABS.map((tab) => (
         <Link
           key={tab.id}
-          href={tab.id === "following" ? "/" : `/?tab=${tab.id}`}
+          href={`/?tab=${tab.id}`}
           className={`${styles.tab} ${tab.id === active ? styles.active : ""}`}
           aria-current={tab.id === active ? "page" : undefined}
           scroll={false}

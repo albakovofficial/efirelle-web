@@ -59,3 +59,20 @@
   font-weight: 600;
   color: var(--color-muted);
 }
+
+/* Высокая карточка: кадр 9 : 14, название в две строки. */
+.tall .frame {
+  aspect-ratio: 9 / 14;
+  border-radius: var(--radius-xl);
+}
+
+.tall .title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.card:hover .title {
+  color: var(--color-accent);
+}

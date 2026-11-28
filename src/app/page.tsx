@@ -5,44 +5,53 @@ import { HomeTabs, type HomeTab } from "@/components/home/HomeTabs/HomeTabs";
 import { QuietBanner } from "@/components/home/QuietBanner/QuietBanner";
 import { FollowingSidebar } from "@/components/layout/FollowingSidebar/FollowingSidebar";
 import { PageShell } from "@/components/layout/PageShell/PageShell";
-import { MomentCard } from "@/components/moments/MomentCard/MomentCard";
 import { ScheduleCard } from "@/components/schedule/ScheduleCard";
 import { StreamCard } from "@/components/stream/StreamCard/StreamCard";
 import { AutoGrid } from "@/components/ui/AutoGrid/AutoGrid";
-import { Section, SectionEmpty } from "@/components/ui/Section/Section";
-import { getCurrentViewer, getHomeFeed, getPopularClips, getRecommendedStreams } from "@/data/api";
-import type { HomeFeed, Stream } from "@/types";
+import { Section } from "@/components/ui/Section/Section";
+import { getCurrentViewer, getHomeFeed, getRecommendedStreams } from "@/data/api";
+import { loginHref } from "@/lib/routes";
+import type { Clip, HomeFeed, Stream } from "@/types";
+import styles from "./page.module.css";
 
-/** Эфиров на странице вкладки «В эфире». */
+/** Эфиров на странице «Рекомендаций». */
 const LIVE_PAGE_SIZE = 24;
+/** Сколько идущих эфиров предложить, пока ваши каналы не в эфире. */
+const SUGGESTED_LIVE = 6;
 
 interface HomeProps {
   searchParams: Promise<{ tab?: string; page?: string }>;
 }
 
 /**
- * Главная: вкладки-таблетки «Отслеживаемое · В эфире · Клипы».
- * Отслеживаемое — ваши каналы в эфире крупными карточками, «Продолжить просмотр», анонсы и моменты.
+ * Главная, как в приложении: «Отслеживаемые · Рекомендации».
+ * Отслеживаемые — ваши каналы в эфире, «Продолжить просмотр», «Популярные клипы» и анонсы;
+ * Рекомендации — только идущие эфиры. Гость сразу попадает в «Рекомендации».
  */
 export default async function HomePage({ searchParams }: HomeProps) {
   const params = await searchParams;
-  const tab: HomeTab = params.tab === "live" || params.tab === "clips" ? params.tab : "following";
   const [feed, viewer] = await Promise.all([getHomeFeed(), getCurrentViewer()]);
+  const tab: HomeTab =
+    params.tab === "recommended" || params.tab === "live" ? "recommended" : params.tab === "following" ? "following" : viewer ? "following" : "recommended";
   const following = feed.following.flatMap((status) => (status.stream ? [status.stream] : []));
 
   return (
     <PageShell sidebar={<FollowingSidebar streams={following} />}>
-      <HomeTabs active={tab} />
-      {tab === "following" && <FollowingTab feed={feed} live={following} signedIn={viewer !== null} />}
-      {tab === "live" && <LiveTab page={Math.max(1, Number(params.page) || 1)} />}
-      {tab === "clips" && <ClipsTab />}
+      <div className={styles.top}>
+        <HomeTabs active={tab} />
+      </div>
+      {tab === "following" ? (
+        <FollowingTab feed={feed} live={following} signedIn={viewer !== null} />
+      ) : (
+        <RecommendedTab page={Math.max(1, Number(params.page) || 1)} signedIn={viewer !== null} />
+      )}
     </PageShell>
   );
 }
 
 function BigStreams({ streams }: { streams: Stream[] }) {
   return (
-    <AutoGrid min={420}>
+    <AutoGrid min={380} gap={20} rowGap={32}>
       {streams.map((stream) => (
         <StreamCard key={stream.id} stream={stream} />
       ))}
@@ -50,16 +59,60 @@ function BigStreams({ streams }: { streams: Stream[] }) {
   );
 }
 
-function FollowingTab({ feed, live, signedIn }: { feed: HomeFeed; live: Stream[]; signedIn: boolean }) {
+function PopularClips({ clips }: { clips: Clip[] }) {
+  if (clips.length === 0) return null;
+  return (
+    <Section id="clips" title="Популярные клипы" subtitle="Лучшие 30 секунд эфиров за неделю">
+      <AutoGrid min={170} gap={16} rowGap={24}>
+        {clips.map((clip) => (
+          <ClipCard key={clip.id} clip={clip} tall />
+        ))}
+      </AutoGrid>
+    </Section>
+  );
+}
+
+async function FollowingTab({ feed, live, signedIn }: { feed: HomeFeed; live: Stream[]; signedIn: boolean }) {
+  // Ваши каналы не в эфире — сразу показываем, кто в эфире сейчас, чтобы страница не была пустой.
+  const suggested = live.length === 0 ? (await getRecommendedStreams(0, SUGGESTED_LIVE)).streams : [];
+
   return (
     <>
-      {live.length > 0 ? <BigStreams streams={live} /> : <QuietBanner />}
+      {!signedIn ? (
+        <QuietBanner
+          title="Отслеживайте любимые каналы"
+          subtitle="Их эфиры появятся здесь, а уведомление придёт, как только они начнут трансляцию"
+          actions={[
+            { label: "Войти", href: loginHref("/"), primary: true },
+            { label: "Регистрация", href: "/register" },
+          ]}
+        />
+      ) : live.length > 0 ? (
+        <BigStreams streams={live} />
+      ) : (
+        <QuietBanner
+          subtitle={
+            suggested.length > 0
+              ? "Пришлём уведомление, когда ваши каналы начнут трансляцию. А пока — кто в эфире прямо сейчас"
+              : "Пришлём уведомление, когда ваши каналы начнут трансляцию"
+          }
+          actions={[{ label: "Начать свой эфир", href: "/studio" }]}
+        />
+      )}
+
+      {suggested.length > 0 && (
+        <Section id="live-now" title="Сейчас в эфире" action={{ label: "Все рекомендации", href: "/?tab=recommended" }}>
+          <BigStreams streams={suggested} />
+        </Section>
+      )}
 
       {feed.continueWatching.length > 0 && (
-        <Section id="continue" title="Продолжить просмотр">
+        <Section id="continue" title="Продолжить просмотр" subtitle="Записи эфиров с того места, где вы остановились">
           <ContinueWatching items={feed.continueWatching} />
         </Section>
       )}
+
+      <PopularClips clips={feed.clips} />
 
       {feed.upcoming.length > 0 && (
         <Section id="upcoming" title="Скоро в эфире" subtitle="Анонсы авторов — нажмите «Напомнить», и мы пришлём уведомление">
@@ -70,46 +123,30 @@ function FollowingTab({ feed, live, signedIn }: { feed: HomeFeed; live: Stream[]
           </AutoGrid>
         </Section>
       )}
-
-      {feed.moments.length > 0 && (
-        <Section id="moments" title="Живые моменты" subtitle="Что происходит в эфирах прямо сейчас — подключайтесь в самый разгар">
-          <AutoGrid min={230}>
-            {feed.moments.map((moment) => (
-              <MomentCard key={moment.id} moment={moment} />
-            ))}
-          </AutoGrid>
-        </Section>
-      )}
     </>
   );
 }
 
-/** Все эфиры в порядке рекомендаций, страницами. */
-async function LiveTab({ page }: { page: number }) {
+/** Только идущие эфиры в порядке рекомендаций, страницами. */
+async function RecommendedTab({ page, signedIn }: { page: number; signedIn: boolean }) {
   const { streams, total } = await getRecommendedStreams(0, page * LIVE_PAGE_SIZE);
-  if (total === 0) return <QuietBanner />;
+  if (total === 0) {
+    return (
+      <QuietBanner
+        title="Сейчас никто не в эфире"
+        subtitle="Загляните чуть позже — или начните свой эфир: с компьютера через OBS или прямо с iPhone"
+        actions={[{ label: "Начать свой эфир", href: signedIn ? "/studio" : loginHref("/studio"), primary: true }]}
+      />
+    );
+  }
   return (
     <>
       <BigStreams streams={streams} />
       {streams.length < total && (
-        <Link href={`/?tab=live&page=${page + 1}`} scroll={false} className="more-link">
+        <Link href={`/?tab=recommended&page=${page + 1}`} scroll={false} className="more-link">
           Показать ещё {Math.min(LIVE_PAGE_SIZE, total - streams.length)}
         </Link>
       )}
     </>
-  );
-}
-
-async function ClipsTab() {
-  const clips = await getPopularClips();
-  if (clips.length === 0) {
-    return <SectionEmpty>Клипов пока нет. Нажмите «Клип» во время эфира — лучшие 30 секунд появятся здесь.</SectionEmpty>;
-  }
-  return (
-    <AutoGrid min={300}>
-      {clips.map((clip) => (
-        <ClipCard key={clip.id} clip={clip} />
-      ))}
-    </AutoGrid>
   );
 }

@@ -7,10 +7,13 @@ import styles from "./ClipCard.module.css";
 
 const VIEW_FORMS = ["просмотр", "просмотра", "просмотров"] as const;
 
-/** Карточка клипа: первый кадр видео, название, канал и просмотры. */
-export function ClipCard({ clip }: { clip: Clip }) {
+/**
+ * Карточка клипа: первый кадр видео, название, канал и просмотры.
+ * `tall` — высокая, как Reels: для «Популярных клипов» на главной.
+ */
+export function ClipCard({ clip, tall = false }: { clip: Clip; tall?: boolean }) {
   return (
-    <Link href={clipHref(clip.id)} className={styles.card}>
+    <Link href={clipHref(clip.id)} className={`${styles.card} ${tall ? styles.tall : ""}`}>
       <span className={styles.frame}>
         {clip.url ? (
           <video src={`${clip.url}#t=0.5`} preload="metadata" muted playsInline className={styles.video} aria-hidden="true" />

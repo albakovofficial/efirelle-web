@@ -1,20 +1,25 @@
+/* Белая подложка, выбранная половина — синяя. На широком экране не растягивается. */
 .tabs {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  max-width: 460px;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .tab {
-  height: 42px;
-  padding: 0 18px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-  color: var(--color-ink-soft);
-  display: inline-flex;
+  height: 44px;
+  border-radius: var(--radius-md);
+  display: flex;
   align-items: center;
+  justify-content: center;
   font-size: 15px;
-  font-weight: 700;
-  transition: background 0.15s ease;
+  font-weight: 800;
+  color: var(--color-ink-soft);
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .tab:hover {

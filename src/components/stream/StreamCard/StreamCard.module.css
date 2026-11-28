@@ -2,42 +2,75 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+}
+
+/* Кадр чуть приподнимается при наведении. */
+.card > :first-child {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.card:hover > :first-child {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-float);
 }
 
 .card:hover .title {
   color: var(--color-accent);
 }
 
-.topLeft,
-.bottomLeft,
-.bottomRight {
+.badges {
   position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
 }
 
-.topLeft { top: 10px; left: 10px; }
-.bottomLeft { bottom: 10px; left: 10px; }
-.bottomRight { bottom: 10px; right: 10px; }
+.paused {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 
 .body {
   display: flex;
+  align-items: center;
   gap: 12px;
+  padding-left: 2px;
 }
 
 .text {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .title {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.35;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   transition: color 0.15s ease;
 }
 
 .meta {
   font-size: 13px;
+  font-weight: 600;
   color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

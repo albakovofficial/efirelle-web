@@ -1,61 +1,73 @@
 .banner {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 24px 28px;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 28px 32px;
   border-radius: var(--radius-xl);
   background: var(--color-surface);
 }
 
-.bars {
+/* Знак иконки: высокая синяя, низкая бирюзовая и красная точка над ней. Цвета — как у иконки, в обеих темах. */
+.mark {
+  position: relative;
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 36px;
+  width: 52px;
+  height: 60px;
 }
 
 .bar {
-  width: 6px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--color-accent);
-  animation: breathe 1.6s ease-in-out infinite;
+  position: absolute;
+  bottom: 0;
+  width: 17px;
+  border-radius: 9px;
+  animation: breathe 2.2s ease-in-out infinite;
 }
 
-.bar:nth-child(2) {
-  animation-delay: 0.25s;
+.tall {
+  left: 3px;
+  height: 52px;
+  background: #2f5bde;
 }
 
-.bar:nth-child(3) {
-  animation-delay: 0.5s;
+.short {
+  left: 32px;
+  height: 32px;
+  background: #22c3e6;
+  animation-name: breatheShort;
 }
 
-.wave {
-  background: var(--color-brand-wave);
+.dot {
+  position: absolute;
+  left: 35px;
+  top: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #d9303a;
 }
 
 @keyframes breathe {
-  50% {
-    height: 32px;
-  }
+  50% { height: 30px; }
+}
+
+@keyframes breatheShort {
+  50% { height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar {
-    animation: none;
-    height: 20px;
-  }
+  .bar { animation: none; }
 }
 
 .text {
+  flex: 1 1 320px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .title {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -63,4 +75,40 @@
 .subtitle {
   font-size: 15px;
   color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.primary,
+.secondary {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 800;
+  transition: background 0.15s ease;
+}
+
+.primary {
+  background: var(--color-accent);
+  color: var(--color-on-dark);
+}
+
+.primary:hover {
+  background: var(--color-accent-hover);
+}
+
+.secondary {
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+}
+
+.secondary:hover {
+  background: var(--color-line);
 }

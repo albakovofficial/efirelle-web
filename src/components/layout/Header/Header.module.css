@@ -2,7 +2,8 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(246, 245, 249, 0.88);
+  /* Полупрозрачный фон страницы — светлый или «Графит» по теме системы. */
+  background: color-mix(in srgb, var(--color-bg) 86%, transparent);
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--color-line);
 }
