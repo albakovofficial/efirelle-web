@@ -17,6 +17,7 @@ export interface ChannelRow {
   category_tone: string;
   tags: string[];
   live_since: Date | null;
+  paused_at: Date | null;
   current_session_id: string | null;
   followers: number;
 }
@@ -45,6 +46,8 @@ export interface StreamDto {
   status: string;
   tone: string;
   playbackUrl: string;
+  /** Автор временно пропал: у зрителей замерший кадр и «Автор скоро вернётся». */
+  paused: boolean;
   /** Доступные качества; первое — исходное. 720p и 480p — только когда идёт перекодирование. */
   qualities: { label: string; url: string }[];
 }
@@ -57,7 +60,7 @@ export interface ChannelStatusDto {
 const SELECT = `
   SELECT u.id, u.username, u.display_name, u.tone, u.avatar_url,
          c.title, c.category_id, cat.name AS category_name, cat.tone AS category_tone, c.tags,
-         c.live_since, c.current_session_id::text AS current_session_id,
+         c.live_since, c.paused_at, c.current_session_id::text AS current_session_id,
          (SELECT count(*) FROM follows f WHERE f.channel_id = u.id)::int AS followers
   FROM users u
   JOIN channels c ON c.user_id = u.id
@@ -102,6 +105,7 @@ export class ChannelRepository {
       status: title,
       tone: row.category_tone,
       playbackUrl: `${this.config.publicUrl}/hls/live/${row.username}/index.m3u8`,
+      paused: row.paused_at !== null,
       qualities: [
         { label: "Источник", url: `${this.config.publicUrl}/hls/live/${row.username}/index.m3u8` },
         ...(this.transcoder.isActive(row.username)

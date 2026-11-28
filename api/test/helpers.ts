@@ -54,6 +54,7 @@ export async function createTestApp(): Promise<TestApp> {
     uploadDir: mkdtempSync(join(tmpdir(), "efirelle-uploads-")),
     recordingsDir: mkdtempSync(join(tmpdir(), "efirelle-recordings-")),
     playbackUrl: "http://127.0.0.1:1",
+    liveGraceSeconds: 0,
     isProduction: false,
   };
   const pushes: TestApp["pushes"] = [];

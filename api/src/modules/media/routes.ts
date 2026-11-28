@@ -49,7 +49,7 @@ export function registerMediaRoutes(app: FastifyInstance, live: LiveService, tra
   app.post("/api/internal/media/not-ready", async (request) => {
     requireLocal(request);
     const username = usernameFromPath(parse(pathQuery, request.query).path);
-    if (username) await live.stop(username);
+    if (username) await live.pause(username);
     return { ok: true };
   });
 }

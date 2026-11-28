@@ -10,7 +10,10 @@ export function usernameFromPath(path: string): string | null {
   return PATH_PATTERN.exec(path)?.[1] ?? null;
 }
 
-/** Состояние эфиров: начало, окончание и сверка с медиасервером. */
+/**
+ * Состояние эфиров: начало, пауза, возвращение, окончание и сверка с медиасервером.
+ * Обрыв — ещё не конец: эфир встаёт на паузу и ждёт автора `liveGraceSeconds`.
+ */
 export class LiveService {
   constructor(
     private readonly ctx: AppContext,
@@ -37,7 +40,15 @@ export class LiveService {
         [username],
         client,
       );
-      if (!channel || channel.live_since) return null;
+      if (!channel) return null;
+      if (channel.live_since) {
+        // Автор вернулся во время паузы — тот же эфир продолжается, без новых уведомлений.
+        const resumed = await client.query("UPDATE channels SET paused_at = NULL WHERE user_id = $1 AND paused_at IS NOT NULL", [
+          channel.user_id,
+        ]);
+        if (resumed.rowCount) this.ctx.hub.broadcast(channel.user_id, { type: "paused", paused: false });
+        return null;
+      }
       const session = await this.ctx.db.one<{ id: string }>(
         "INSERT INTO stream_sessions (channel_id, title, category_id) VALUES ($1, $2, $3) RETURNING id::text",
         [channel.user_id, channel.title, channel.category_id],
@@ -54,6 +65,19 @@ export class LiveService {
     this.push.notifyLive(channelId).catch(() => undefined);
   }
 
+  /** Обрыв: эфир на паузе, пока автор не вернётся; без ожидания (liveGraceSeconds = 0) — сразу конец. */
+  async pause(username: string): Promise<void> {
+    this.transcoder.stop(username);
+    if (this.ctx.config.liveGraceSeconds === 0) return this.stop(username);
+    const row = await this.ctx.db.one<{ user_id: string }>(
+      `UPDATE channels c SET paused_at = now() FROM users u
+       WHERE u.id = c.user_id AND u.username = $1 AND c.live_since IS NOT NULL AND c.paused_at IS NULL
+       RETURNING c.user_id`,
+      [username],
+    );
+    if (row) this.ctx.hub.broadcast(row.user_id, { type: "paused", paused: true });
+  }
+
   async stop(username: string): Promise<void> {
     this.transcoder.stop(username);
     const row = await this.ctx.db.one<{ user_id: string }>(
@@ -63,7 +87,7 @@ export class LiveService {
          WHERE u.username = $1 AND s.id = c.current_session_id
          RETURNING c.user_id
        )
-       UPDATE channels SET live_since = NULL, current_session_id = NULL
+       UPDATE channels SET live_since = NULL, current_session_id = NULL, paused_at = NULL
        WHERE user_id = (SELECT user_id FROM ended) RETURNING user_id`,
       [username],
     );
@@ -73,10 +97,12 @@ export class LiveService {
   }
 
   /**
-   * Сверка с медиасервером: эфиры, которых в нём больше нет, завершаются.
-   * Нужна после перезапуска API или медиасервера, когда сигнал об окончании мог потеряться.
+   * Сверка с медиасервером: эфиры, которых в нём больше нет, встают на паузу,
+   * а паузы дольше `liveGraceSeconds` завершаются. Нужна и после перезапуска API или медиасервера,
+   * когда сигнал об обрыве мог потеряться.
    */
   async reconcile(): Promise<void> {
+    await this.finishExpiredPauses();
     let ready: Set<string>;
     try {
       const response = await fetch(`${this.ctx.config.mediaApiUrl}/v3/paths/list`, { signal: AbortSignal.timeout(3000) });
@@ -90,9 +116,19 @@ export class LiveService {
       "SELECT u.username FROM channels c JOIN users u ON u.id = c.user_id WHERE c.live_since IS NOT NULL",
     );
     for (const { username } of live) {
-      if (!ready.has(username)) await this.stop(username);
+      if (!ready.has(username)) await this.pause(username);
     }
     for (const username of ready) await this.start(username);
+  }
+
+  /** Автор не вернулся за `liveGraceSeconds` — эфир завершается. */
+  async finishExpiredPauses(): Promise<void> {
+    const expired = await this.ctx.db.rows<{ username: string }>(
+      `SELECT u.username FROM channels c JOIN users u ON u.id = c.user_id
+       WHERE c.paused_at < now() - make_interval(secs => $1)`,
+      [this.ctx.config.liveGraceSeconds],
+    );
+    for (const { username } of expired) await this.stop(username);
   }
 
   /** Раз в полминуты: пик зрителей идущих эфиров и точка для графика статистики. */

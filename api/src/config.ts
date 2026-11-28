@@ -19,6 +19,8 @@ export interface Config {
   /** Папка записей эфиров MediaMTX и адрес его сервера воспроизведения записей. */
   recordingsDir: string;
   playbackUrl: string;
+  /** Сколько ждать автора после обрыва, прежде чем завершить эфир; 0 — завершать сразу. */
+  liveGraceSeconds: number;
   isProduction: boolean;
 }
 
@@ -71,6 +73,7 @@ export function loadConfig(): Config {
     uploadDir: process.env.UPLOAD_DIR ?? "/var/lib/efirelle/uploads",
     recordingsDir: process.env.RECORDINGS_DIR ?? "/var/lib/efirelle/recordings",
     playbackUrl: process.env.PLAYBACK_URL ?? "http://127.0.0.1:9996",
+    liveGraceSeconds: Number(process.env.LIVE_GRACE_SECONDS ?? 300),
     isProduction: process.env.NODE_ENV === "production",
   };
 }
