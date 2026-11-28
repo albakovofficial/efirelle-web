@@ -12,10 +12,16 @@ export function usernameFromPath(path: string): string | null {
 
 /**
  * Состояние эфиров: начало, пауза, возвращение, окончание и сверка с медиасервером.
- * Обрыв — ещё не конец: эфир встаёт на паузу и ждёт автора. Из приложения — `liveGraceSeconds` (5 минут:
- * свернули, звонок, пропала сеть), из OBS — `externalGraceSeconds` (20 секунд: «Остановить трансляцию»
- * в OBS выглядит для сервера так же, как обрыв, и ждать автора 5 минут там незачем).
+ * Эфир заканчивается, только когда его останавливают:
+ *  - OBS: «Остановить трансляцию» — видео шло до последней секунды, и соединение закрылось сразу → эфир окончен;
+ *    пропал интернет — видео перестало приходить заранее (медиасервер ждёт 10 секунд тишины) → пауза;
+ *  - приложение: кнопка «Завершить» (POST /api/studio/end с force); свернули, звонок, пропала сеть → пауза.
+ * На паузе зрители видят последний кадр и «Автор скоро вернётся»; вернулся сигнал — эфир продолжается.
+ * Если автор так и не вернулся за `liveGraceSeconds` (10 минут) — эфир всё-таки завершается.
  */
+/** «Остановить трансляцию»: видео приходило не раньше чем за столько до закрытия соединения. Обрыв — 10 секунд тишины. */
+const CLEAN_STOP_MS = 5_000;
+
 export class LiveService {
   constructor(
     private readonly ctx: AppContext,
@@ -35,12 +41,48 @@ export class LiveService {
     return row !== null;
   }
 
-  /** Сколько ждать автора после обрыва: зависит от того, откуда шёл эфир. */
-  private grace(source: string | null): number {
-    return source === "obs" ? this.ctx.config.externalGraceSeconds : this.ctx.config.liveGraceSeconds;
+  /** Когда в последний раз от автора приходило видео (по счётчику байт медиасервера). */
+  private readonly lastData = new Map<string, number>();
+
+  /** Видео от автора пришло только что. */
+  noteData(username: string, at = Date.now()): void {
+    this.lastData.set(username, at);
+  }
+
+  /**
+   * Раз в пару секунд: у кого из идущих эфиров прибавились принятые байты. Так отличаем «Остановить трансляцию»
+   * (видео шло до самого конца) от обрыва (медиасервер закрывает соединение после 10 секунд тишины).
+   */
+  async sampleActivity(): Promise<void> {
+    let items: { name: string; ready: boolean; inboundBytes?: number; bytesReceived?: number }[];
+    try {
+      const response = await fetch(`${this.ctx.config.mediaApiUrl}/v3/paths/list`, { signal: AbortSignal.timeout(1500) });
+      if (!response.ok) return;
+      items = ((await response.json()) as { items?: typeof items }).items ?? [];
+    } catch {
+      return;
+    }
+    for (const path of items) {
+      const username = usernameFromPath(path.name);
+      if (!username || !path.ready) continue;
+      const bytes = path.inboundBytes ?? path.bytesReceived ?? 0;
+      if (bytes !== this.bytes.get(username)) {
+        this.bytes.set(username, bytes);
+        this.noteData(username);
+      }
+    }
+  }
+
+  private readonly bytes = new Map<string, number>();
+
+  /** Видео шло до последних секунд — значит, соединение закрыли нарочно («Остановить трансляцию»). */
+  private stoppedOnPurpose(username: string): boolean {
+    const last = this.lastData.get(username);
+    return last !== undefined && Date.now() - last < CLEAN_STOP_MS;
   }
 
   async start(username: string): Promise<void> {
+    this.noteData(username);
     const channelId = await this.ctx.db.transaction(async (client) => {
       const channel = await this.ctx.db.one<{ user_id: string; title: string; category_id: string; live_since: Date | null }>(
         `SELECT c.user_id, c.title, c.category_id, c.live_since FROM channels c JOIN users u ON u.id = c.user_id
@@ -80,7 +122,9 @@ export class LiveService {
       "SELECT c.publish_source FROM channels c JOIN users u ON u.id = c.user_id WHERE u.username = $1",
       [username],
     );
-    if (this.grace(channel?.publish_source ?? null) === 0) return this.stop(username);
+    // OBS остановили кнопкой — эфир окончен; обрыв (и любой разрыв приложения) — пауза.
+    if (channel?.publish_source === "obs" && this.stoppedOnPurpose(username)) return this.stop(username);
+    if (this.ctx.config.liveGraceSeconds === 0) return this.stop(username);
     const row = await this.ctx.db.one<{ user_id: string }>(
       `UPDATE channels c SET paused_at = now() FROM users u
        WHERE u.id = c.user_id AND u.username = $1 AND c.live_since IS NOT NULL AND c.paused_at IS NULL
@@ -92,6 +136,8 @@ export class LiveService {
 
   async stop(username: string): Promise<void> {
     this.transcoder.stop(username);
+    this.lastData.delete(username);
+    this.bytes.delete(username);
     const row = await this.ctx.db.one<{ user_id: string }>(
       `WITH ended AS (
          UPDATE stream_sessions s SET ended_at = now()
@@ -133,12 +179,12 @@ export class LiveService {
     for (const username of ready) await this.start(username);
   }
 
-  /** Автор не вернулся вовремя (приложение — `liveGraceSeconds`, OBS — `externalGraceSeconds`) — эфир завершается. */
+  /** Автор не вернулся за `liveGraceSeconds` — эфир завершается. */
   async finishExpiredPauses(): Promise<void> {
     const expired = await this.ctx.db.rows<{ username: string }>(
       `SELECT u.username FROM channels c JOIN users u ON u.id = c.user_id
-       WHERE c.paused_at < now() - make_interval(secs => CASE WHEN c.publish_source = 'obs' THEN $2::float8 ELSE $1::float8 END)`,
-      [this.ctx.config.liveGraceSeconds, this.ctx.config.externalGraceSeconds],
+       WHERE c.paused_at < now() - make_interval(secs => $1)`,
+      [this.ctx.config.liveGraceSeconds],
     );
     for (const { username } of expired) await this.stop(username);
   }

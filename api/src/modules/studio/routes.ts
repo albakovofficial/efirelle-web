@@ -95,17 +95,19 @@ export function registerStudioRoutes(
   });
 
   /**
-   * «Завершить эфир» в студии. Пока OBS шлёт видео, эфир завершает только OBS («Остановить трансляцию»):
-   * иначе он тут же переподключится и начнёт новый эфир. Эфир на паузе (автор пропал) завершается сразу.
+   * «Завершить эфир». С сайта: пока OBS шлёт видео, эфир завершает только OBS («Остановить трансляцию») —
+   * иначе он тут же переподключится; эфир на паузе завершается сразу. Приложение, остановив камеру,
+   * передаёт force: эфир заканчивается сразу, а не встаёт на паузу.
    */
   app.post("/api/studio/end", async (request) => {
     const viewer = requireViewer(request);
+    const { force } = parse(z.object({ force: z.boolean().default(false) }), request.body ?? {});
     const row = await ctx.db.one<{ live_since: Date | null; paused_at: Date | null }>(
       "SELECT live_since, paused_at FROM channels WHERE user_id = $1",
       [viewer.id],
     );
     if (!row?.live_since) return { ok: true };
-    if (!row.paused_at) throw conflict("Эфир ещё идёт: нажмите «Остановить трансляцию» в OBS или в приложении", "still_publishing");
+    if (!row.paused_at && !force) throw conflict("Эфир ещё идёт: нажмите «Остановить трансляцию» в OBS или в приложении", "still_publishing");
     await live.stop(viewer.username);
     return { ok: true };
   });

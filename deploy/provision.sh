@@ -89,6 +89,8 @@ cat >/etc/mediamtx/mediamtx.yml.new <<'EOF'
 # MediaMTX для Efirelle. Автор публикует rtmp://efirelle.ru/live с ключом «<канал>?key=<секрет>»,
 # зрители смотрят https://efirelle.ru/hls/live/<канал>/index.m3u8. Ключ проверяет API.
 logLevel: info
+# Обрыв сети у автора: соединение закрывается после 10 секунд без видео (по этому API отличает обрыв от «Остановить трансляцию»).
+readTimeout: 10s
 api: yes
 apiAddress: 127.0.0.1:9997
 rtsp: no

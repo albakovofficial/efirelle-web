@@ -28,15 +28,20 @@ const timer = setInterval(() => {
   services.schedule.sendDueReminders().catch((error: unknown) => app.log.error(error));
   services.recordings.processPending().catch((error: unknown) => app.log.error(error));
 }, RECONCILE_INTERVAL_MS);
+/** Как часто смотреть, идёт ли от авторов видео: так «Остановить трансляцию» отличается от обрыва. */
+const ACTIVITY_INTERVAL_MS = 2_000;
+const activityTimer = setInterval(() => {
+  services.live.sampleActivity().catch((error: unknown) => app.log.error(error));
+}, ACTIVITY_INTERVAL_MS);
 const thumbnailsTimer = setInterval(() => {
   services.thumbnails.refresh().catch((error: unknown) => app.log.error(error));
-  // Эфир из OBS после «Остановить трансляцию» заканчивается через ~20 секунд, а не через полминуты сверки.
   services.live.finishExpiredPauses().catch((error: unknown) => app.log.error(error));
 }, THUMBNAILS_INTERVAL_MS);
 
 async function shutdown(): Promise<void> {
   clearInterval(timer);
   clearInterval(thumbnailsTimer);
+  clearInterval(activityTimer);
   await app.close();
   await db.close();
   process.exit(0);

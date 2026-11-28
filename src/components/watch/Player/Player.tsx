@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Badge, LiveBadge } from "@/components/ui/Badge/Badge";
 import { Thumbnail } from "@/components/ui/Thumbnail/Thumbnail";
 import { formatCount, VIEWER_FORMS } from "@/lib/format";
@@ -32,13 +32,6 @@ export function Player({ stream, viewers, canClip, authorAway = false }: PlayerP
   // Пропало выбранное качество (перекодирование выключили) — возвращаемся к исходному.
   const source = stream.qualities.some((q) => q.url === quality) ? quality : stream.playbackUrl;
   const duration = stream.durationSeconds + useElapsedSeconds(stream.id);
-  // Автор вернулся после паузы — медиасервер начал поток заново, видео подключается заново.
-  const [resumes, setResumes] = useState(0);
-  const wasAway = useRef(authorAway);
-  useEffect(() => {
-    if (wasAway.current && !authorAway) setResumes((count) => count + 1);
-    wasAway.current = authorAway;
-  }, [authorAway]);
 
   function togglePlay() {
     if (paused) setPaused(false);
@@ -67,11 +60,11 @@ export function Player({ stream, viewers, canClip, authorAway = false }: PlayerP
       <div ref={frameRef} className={styles.frame}>
         <Thumbnail tone={stream.tone} radius="lg">
           <HlsVideo
-            key={resumes}
             ref={videoRef}
             src={source}
             muted={muted}
             paused={paused}
+            frozen={authorAway}
             label={`Эфир ${stream.channel.name}`}
             onStatusChange={setStatus}
           />

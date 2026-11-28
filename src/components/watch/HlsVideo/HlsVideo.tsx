@@ -13,6 +13,8 @@ interface HlsVideoProps {
   src: string;
   muted: boolean;
   paused?: boolean;
+  /** Автор пропал: держим последний кадр и не дёргаем сервер; вернулся — поток подключается на месте, без чёрного экрана. */
+  frozen?: boolean;
   label: string;
   /** Поток пропал (эфир закончился или сеть) — родитель решает, что показать. */
   onStatusChange?: (status: "loading" | "playing" | "error" | "unsupported") => void;
@@ -26,12 +28,16 @@ const MAX_NETWORK_RETRIES = 20;
  * остальным браузерам поток подаёт hls.js (подгружается только когда нужен).
  */
 export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVideo(
-  { src, muted, paused = false, label, onStatusChange },
+  { src, muted, paused = false, frozen = false, label, onStatusChange },
   ref,
 ) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const liveEdgeRef = useRef<() => number | null>(() => null);
   const [status, setStatus] = useState<"loading" | "playing" | "error" | "unsupported">("loading");
+  /** Подключиться к потоку заново, не убирая с экрана последний кадр. */
+  const reloadRef = useRef<() => void>(() => {});
+  const stopRef = useRef<() => void>(() => {});
+  const frozenRef = useRef(frozen);
 
   useImperativeHandle(ref, () => ({
     get element() {
@@ -59,10 +65,19 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
     video.addEventListener("playing", onPlaying);
 
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      const onError = () => setStatus("error");
+      const onError = () => {
+        if (!frozenRef.current) setStatus("error");
+      };
       video.addEventListener("error", onError);
       video.src = src;
+      reloadRef.current = () => {
+        video.src = src;
+        void video.play().catch(() => undefined);
+      };
+      stopRef.current = () => video.pause();
       cleanup = () => {
+        reloadRef.current = () => {};
+        stopRef.current = () => {};
         video.removeEventListener("error", onError);
         video.removeAttribute("src");
         video.load();
@@ -85,7 +100,7 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
             setStatus("unsupported");
             return;
           }
-          if (!data.fatal) return;
+          if (!data.fatal || frozenRef.current) return;
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < MAX_NETWORK_RETRIES) {
             networkRetries += 1;
             const manifestFailed =
@@ -113,7 +128,22 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
         });
         hls.loadSource(src);
         hls.attachMedia(video);
+        if (frozenRef.current) hls.stopLoad();
+        reloadRef.current = () => {
+          networkRetries = 0;
+          mediaRecoveries = 0;
+          // Медиасервер начал поток заново — свежий плейлист с живого края.
+          hls.loadSource(src);
+          hls.startLoad(-1);
+          void video.play().catch(() => undefined);
+        };
+        stopRef.current = () => {
+          hls.stopLoad();
+          video.pause();
+        };
         cleanup = () => {
+          reloadRef.current = () => {};
+          stopRef.current = () => {};
           liveEdgeRef.current = () => null;
           hls.destroy();
         };
@@ -127,11 +157,22 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
     };
   }, [src]);
 
+  // Автор пропал — замираем на последнем кадре; вернулся — продолжаем с живого края.
+  useEffect(() => {
+    if (frozenRef.current === frozen) return;
+    frozenRef.current = frozen;
+    if (frozen) stopRef.current();
+    else {
+      setStatus("loading");
+      reloadRef.current();
+    }
+  }, [frozen]);
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     // Браузеры разрешают автозапуск только без звука; если звук включён и запуск запрещён — пробуем без него.
-    if (paused) video.pause();
+    if (paused || frozenRef.current) video.pause();
     else void video.play().catch(() => {
       if (!video.muted) {
         video.muted = true;

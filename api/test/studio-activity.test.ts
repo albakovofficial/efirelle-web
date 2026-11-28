@@ -60,4 +60,11 @@ describe("«Завершить эфир» в студии", () => {
     assert.equal((await end()).statusCode, 200);
     assert.equal((await live()).live, false);
   });
+
+  it("кнопка «Завершить» в приложении (force) — эфир окончен, даже пока видео идёт", async () => {
+    await t.app.inject({ method: "POST", url: "/api/internal/media/ready?path=live/ender" });
+    const response = await t.app.inject({ method: "POST", url: "/api/studio/end", headers: auth(author), payload: { force: true } });
+    assert.equal(response.statusCode, 200);
+    assert.equal((await live()).live, false);
+  });
 });
