@@ -185,3 +185,16 @@ p {
     animation: none !important;
   }
 }
+
+/* Ссылка «Показать ещё» под списками. */
+.more-link {
+  align-self: center;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--color-accent);
+}

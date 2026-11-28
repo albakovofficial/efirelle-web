@@ -55,6 +55,8 @@ export const api = {
   removeAvatar: () => call<{ avatarUrl: null }>("/api/me/avatar", "DELETE"),
   uploadBanner: (file: File) => upload<{ bannerUrl: string }>("/api/studio/banner", file),
   removeBanner: () => call<{ bannerUrl: null }>("/api/studio/banner", "DELETE"),
+  saveProgress: (recordingId: string, positionSeconds: number) =>
+    call<{ ok: true }>(`/api/recordings/${recordingId}/progress`, "PUT", { positionSeconds }),
   updateModeration: (patch: Partial<Pick<ModerationSettings, "slowModeSeconds" | "followersOnly" | "blockedWords">>) =>
     call<ModerationSettings>("/api/studio/moderation", "PATCH", patch),
   updateAbout: (data: { description: string; links: ChannelLink[] }) => call<ChannelAbout>("/api/studio/profile", "PATCH", data),

@@ -51,6 +51,15 @@ export async function getLiveStreams(): Promise<Stream[]> {
   return (await get<{ streams: Stream[] }>("/api/streams/live")).streams;
 }
 
+/** «В эфире»: идущие эфиры в порядке рекомендаций для зрителя, страницами. */
+export async function getRecommendedStreams(offset: number, limit: number): Promise<{ streams: Stream[]; total: number }> {
+  return get(`/api/streams/recommended?offset=${offset}&limit=${limit}`);
+}
+
+export async function getPopularClips(): Promise<Clip[]> {
+  return (await get<{ clips: Clip[] }>("/api/clips")).clips;
+}
+
 export async function getAllCategories(): Promise<Category[]> {
   return (await get<{ categories: Category[] }>("/api/categories")).categories;
 }

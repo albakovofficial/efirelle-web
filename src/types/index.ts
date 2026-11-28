@@ -195,6 +195,8 @@ export interface Recording {
   durationSeconds: number;
   peakViewers: number;
   url: string;
+  /** Где этот зритель остановился, секунд; 0 — не смотрел. */
+  progressSeconds: number;
 }
 
 /** Клип — 30 секунд эфира отдельным файлом. */
@@ -242,12 +244,11 @@ export interface ScheduledStream {
 
 export interface HomeFeed {
   following: ChannelStatus[];
-  featured: Stream[];
   moments: Moment[];
-  categories: Category[];
-  forYou: Stream[];
   upcoming: ScheduledStream[];
   clips: Clip[];
+  /** Начатые и не досмотренные записи (пусто без входа). */
+  continueWatching: { channel: Channel; recording: Recording }[];
 }
 
 export interface Studio extends ChannelStatus {
