@@ -32,6 +32,7 @@ import { PredictionService } from "./modules/predictions/service.js";
 import { registerScheduleRoutes } from "./modules/schedule/routes.js";
 import { ScheduleService } from "./modules/schedule/service.js";
 import { registerStudioRoutes } from "./modules/studio/routes.js";
+import { registerTelemetryRoutes } from "./modules/telemetry/routes.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -116,6 +117,7 @@ export async function buildApp(ctx: AppContext, options: { logger?: boolean } = 
   registerProfileRoutes(app, ctx, profile);
   registerScheduleRoutes(app, schedule);
   registerRecordingRoutes(app, channels, recordings);
+  registerTelemetryRoutes(app, ctx);
   app.addHook("onClose", async () => {
     push.close();
     transcoder.stopAll();

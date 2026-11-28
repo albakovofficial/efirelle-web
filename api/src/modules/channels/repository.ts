@@ -161,6 +161,21 @@ export class ChannelRepository {
     return rows.map((row) => this.toStatus(row));
   }
 
+  /**
+   * Кого предложить при первом запуске: каналы выбранных категорий, затем самые популярные.
+   * Сначала те, кто в эфире; без своего канала и уже отслеживаемых.
+   */
+  async suggested(options: { categoryIds: string[]; viewerId: string | null; limit: number }): Promise<ChannelStatusDto[]> {
+    const rows = await this.db.rows<ChannelRow>(
+      `${SELECT}
+         AND ($2::uuid IS NULL OR (u.id <> $2 AND u.id NOT IN (SELECT channel_id FROM follows WHERE follower_id = $2)))
+       ORDER BY (c.category_id = ANY($1::text[])) DESC, c.live_since IS NULL, followers DESC, u.display_name
+       LIMIT $3`,
+      [options.categoryIds, options.viewerId, options.limit],
+    );
+    return rows.map((row) => this.toStatus(row));
+  }
+
   async isFollowing(followerId: string, channelId: string): Promise<boolean> {
     const row = await this.db.one("SELECT 1 FROM follows WHERE follower_id = $1 AND channel_id = $2", [followerId, channelId]);
     return row !== null;

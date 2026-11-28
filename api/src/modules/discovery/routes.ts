@@ -30,6 +30,14 @@ const recommendedQuery = z.object({
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(200).default(20),
 });
+const suggestedQuery = z.object({
+  categories: z
+    .string()
+    .max(400)
+    .default("")
+    .transform((v) => v.split(",").map((c) => c.trim()).filter(Boolean).slice(0, 20)),
+  limit: z.coerce.number().int().min(1).max(30).default(12),
+});
 const liveQuery = z.object({
   category: z.string().max(40).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(48),
@@ -89,6 +97,12 @@ export function registerDiscoveryRoutes(
     const [live, taste] = await Promise.all([channels.live({ limit: 1000 }), loadTaste(ctx, request.viewer?.id ?? null)]);
     const ranked = rankStreams(live, taste);
     return { streams: ranked.slice(offset, offset + limit), total: ranked.length };
+  });
+
+  /** Первый запуск приложения: каналы под выбранные категории, чтобы сразу было кого отслеживать. */
+  app.get("/api/onboarding/channels", async (request) => {
+    const { categories: categoryIds, limit } = parse(suggestedQuery, request.query);
+    return { channels: await channels.suggested({ categoryIds, viewerId: request.viewer?.id ?? null, limit }) };
   });
 
   app.get("/api/categories", async () => {

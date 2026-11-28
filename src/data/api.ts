@@ -100,6 +100,19 @@ export const getClip = cache(async (id: string): Promise<Clip | null> => {
   return (await getOrNull<{ clip: Clip }>(`/api/clips/${encodeURIComponent(id)}`))?.clip ?? null;
 });
 
+/** Здоровье приложения: сбои по версиям, последние отчёты и воронка за неделю. */
+export interface AppHealth {
+  days: number;
+  crashesByVersion: { appVersion: string; kind: string; count: number; devices: number }[];
+  recentReports: { id: string; kind: string; summary: string; appVersion: string; osVersion: string; device: string; receivedAt: string }[];
+  funnel: { opened: number; signedUp: number; followed: number; watched: number; broadcast: number };
+  events: { name: string; count: number; installs: number }[];
+}
+
+export async function getAppHealth(): Promise<AppHealth | null> {
+  return getOrNull<AppHealth>("/api/admin/app-health");
+}
+
 export async function getTranscode(): Promise<boolean | null> {
   return (await getOrNull<{ enabled: boolean }>("/api/admin/transcode"))?.enabled ?? null;
 }
