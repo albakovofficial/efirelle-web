@@ -15,8 +15,11 @@ interface HlsVideoProps {
   paused?: boolean;
   label: string;
   /** Поток пропал (эфир закончился или сеть) — родитель решает, что показать. */
-  onStatusChange?: (status: "loading" | "playing" | "error") => void;
+  onStatusChange?: (status: "loading" | "playing" | "error" | "unsupported") => void;
 }
+
+/** Попыток переподключиться к потоку — с паузой до 5 секунд это около полутора минут. */
+const MAX_NETWORK_RETRIES = 20;
 
 /**
  * Видео прямого эфира по HLS. Safari и iOS играют HLS сами,
@@ -28,7 +31,7 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
 ) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const liveEdgeRef = useRef<() => number | null>(() => null);
-  const [status, setStatus] = useState<"loading" | "playing" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "playing" | "error" | "unsupported">("loading");
 
   useImperativeHandle(ref, () => ({
     get element() {
@@ -73,14 +76,32 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
         }
         const hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 3 });
         liveEdgeRef.current = () => hls.liveSyncPosition ?? null;
+        // Эфир только начался или сеть мигнула: плейлиста ещё нет или он не догрузился — пробуем снова
+        // с растущей паузой около минуты, пока на экране «Подключаемся к эфиру…».
         let networkRetries = 0;
+        let mediaRecoveries = 0;
         hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.details === Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR || data.details === Hls.ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR) {
+            setStatus("unsupported");
+            return;
+          }
           if (!data.fatal) return;
-          // Сеть: несколько попыток догрузить поток; иначе — эфир недоступен.
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 5) {
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < MAX_NETWORK_RETRIES) {
             networkRetries += 1;
-            setTimeout(() => !destroyed && hls.startLoad(), 2000 * networkRetries);
-          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            const manifestFailed =
+              data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
+              data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT ||
+              data.details === Hls.ErrorDetails.MANIFEST_PARSING_ERROR ||
+              data.details === Hls.ErrorDetails.LEVEL_LOAD_ERROR;
+            setTimeout(() => {
+              if (destroyed) return;
+              // Плейлист не загрузился — грузим его заново; иначе продолжаем с того же места.
+              if (manifestFailed) hls.loadSource(src);
+              else hls.startLoad();
+            }, Math.min(1000 * networkRetries, 5000));
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 3) {
+            mediaRecoveries += 1;
+            if (mediaRecoveries === 2) hls.swapAudioCodec();
             hls.recoverMediaError();
           } else {
             setStatus("error");
@@ -88,6 +109,7 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
         });
         hls.on(Hls.Events.FRAG_LOADED, () => {
           networkRetries = 0;
+          mediaRecoveries = 0;
         });
         hls.loadSource(src);
         hls.attachMedia(video);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GoLiveButton } from "./GoLiveButton";
 import { Avatar } from "@/components/ui/Avatar/Avatar";
 import { Button } from "@/components/ui/Button/Button";
 import { SparksBalance } from "@/components/ui/SparksBalance/SparksBalance";
@@ -23,10 +24,7 @@ export function Header({ viewer }: { viewer: Viewer | null }) {
               <span className={styles.sparks}>
                 <SparksBalance amount={viewer.sparks} withLabel />
               </span>
-              <Button href="/studio" variant="dark" className={styles.desktopOnly}>
-                <span className={styles.liveDot} aria-hidden="true" />
-                В эфир
-              </Button>
+              <GoLiveButton slug={viewer.username} className={styles.desktopOnly} />
               <Link href="/settings" aria-label={`Профиль: ${viewer.displayName}`}>
                 <Avatar initials={viewer.initials} tone={viewer.tone} imageUrl={viewer.avatarUrl} size="lg" shape="rounded" />
               </Link>

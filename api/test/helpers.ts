@@ -56,6 +56,7 @@ export async function createTestApp(options: { captureFrame?: CaptureFrame } = {
     recordingsDir: mkdtempSync(join(tmpdir(), "efirelle-recordings-")),
     playbackUrl: "http://127.0.0.1:1",
     liveGraceSeconds: 0,
+    externalGraceSeconds: 0,
     isProduction: false,
   };
   const pushes: TestApp["pushes"] = [];

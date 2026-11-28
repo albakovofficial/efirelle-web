@@ -84,4 +84,21 @@ export function registerChannelRoutes(
     const viewer = requireViewer(request);
     return { channels: await channels.following(viewer.id) };
   });
+
+  /**
+   * Идёт ли сейчас свой эфир — откуда угодно: OBS, приложение. Сайт и приложение спрашивают раз в несколько секунд,
+   * чтобы кнопка «В эфир» показала «В эфире» и время.
+   */
+  app.get("/api/me/live", async (request) => {
+    const viewer = requireViewer(request);
+    const row = await ctx.db.one<{ live_since: Date | null; paused_at: Date | null }>(
+      "SELECT live_since, paused_at FROM channels WHERE user_id = $1",
+      [viewer.id],
+    );
+    return {
+      live: row?.live_since != null,
+      since: row?.live_since?.toISOString() ?? null,
+      paused: row?.paused_at != null,
+    };
+  });
 }

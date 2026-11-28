@@ -27,7 +27,7 @@ export function Player({ stream, viewers, canClip, authorAway = false }: PlayerP
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(true);
   const [behindLive, setBehindLive] = useState(false);
-  const [status, setStatus] = useState<"loading" | "playing" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "playing" | "error" | "unsupported">("loading");
   const [quality, setQuality] = useState(stream.playbackUrl);
   // Пропало выбранное качество (перекодирование выключили) — возвращаемся к исходному.
   const source = stream.qualities.some((q) => q.url === quality) ? quality : stream.playbackUrl;
@@ -87,7 +87,11 @@ export function Player({ stream, viewers, canClip, authorAway = false }: PlayerP
             </span>
           ) : status !== "playing" && (
             <span className={styles.notice}>
-              {status === "error" ? "Не удаётся загрузить эфир. Попробуйте обновить страницу" : "Подключаемся к эфиру…"}
+              {status === "error"
+                ? "Не удаётся загрузить эфир. Попробуйте обновить страницу"
+                : status === "unsupported"
+                  ? "Браузер не может показать этот эфир: автору нужно выбрать в OBS кодировщик H.264"
+                  : "Подключаемся к эфиру…"}
             </span>
           )}
         </Thumbnail>

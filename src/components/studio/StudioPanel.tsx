@@ -103,7 +103,7 @@ function IngestCard({ ingest }: { ingest: Studio["ingest"] }) {
         </Button>
       </div>
       <p className={styles.hint}>
-        Рекомендуем: 1080p или 720p, 30–60 кадров, битрейт 3000–6000 Кбит/с, ключевой кадр каждые 2 с.{" "}
+        Рекомендуем: кодировщик H.264 (x264 или NVENC H.264), 1080p или 720p, 30–60 кадров, битрейт 3000–6000 Кбит/с, интервал ключевых кадров 2 с. «Остановить трансляцию» в OBS завершает эфир примерно через 20 секунд.{" "}
         <button type="button" className={styles.linkButton} onClick={rotate}>
           Создать новый ключ
         </button>

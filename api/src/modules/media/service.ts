@@ -12,7 +12,9 @@ export function usernameFromPath(path: string): string | null {
 
 /**
  * Состояние эфиров: начало, пауза, возвращение, окончание и сверка с медиасервером.
- * Обрыв — ещё не конец: эфир встаёт на паузу и ждёт автора `liveGraceSeconds`.
+ * Обрыв — ещё не конец: эфир встаёт на паузу и ждёт автора. Из приложения — `liveGraceSeconds` (5 минут:
+ * свернули, звонок, пропала сеть), из OBS — `externalGraceSeconds` (20 секунд: «Остановить трансляцию»
+ * в OBS выглядит для сервера так же, как обрыв, и ждать автора 5 минут там незачем).
  */
 export class LiveService {
   constructor(
@@ -22,14 +24,20 @@ export class LiveService {
     private readonly stats: StatsService,
   ) {}
 
-  /** Проверка ключа при подключении OBS. */
-  async canPublish(username: string, key: string): Promise<boolean> {
+  /** Проверка ключа при подключении. Заодно запоминаем, откуда эфир: приложение или OBS. */
+  async canPublish(username: string, key: string, source: "app" | "obs" = "obs"): Promise<boolean> {
     const row = await this.ctx.db.one(
-      `SELECT 1 FROM channels c JOIN users u ON u.id = c.user_id
-       WHERE u.username = $1 AND c.stream_key = $2 AND u.banned_at IS NULL`,
-      [username, key],
+      `UPDATE channels c SET publish_source = $3 FROM users u
+       WHERE u.id = c.user_id AND u.username = $1 AND c.stream_key = $2 AND u.banned_at IS NULL
+       RETURNING 1`,
+      [username, key, source],
     );
     return row !== null;
+  }
+
+  /** Сколько ждать автора после обрыва: зависит от того, откуда шёл эфир. */
+  private grace(source: string | null): number {
+    return source === "obs" ? this.ctx.config.externalGraceSeconds : this.ctx.config.liveGraceSeconds;
   }
 
   async start(username: string): Promise<void> {
@@ -65,10 +73,14 @@ export class LiveService {
     this.push.notifyLive(channelId).catch(() => undefined);
   }
 
-  /** Обрыв: эфир на паузе, пока автор не вернётся; без ожидания (liveGraceSeconds = 0) — сразу конец. */
+  /** Обрыв: эфир на паузе, пока автор не вернётся; без ожидания (0 секунд) — сразу конец. */
   async pause(username: string): Promise<void> {
     this.transcoder.stop(username);
-    if (this.ctx.config.liveGraceSeconds === 0) return this.stop(username);
+    const channel = await this.ctx.db.one<{ publish_source: string | null }>(
+      "SELECT c.publish_source FROM channels c JOIN users u ON u.id = c.user_id WHERE u.username = $1",
+      [username],
+    );
+    if (this.grace(channel?.publish_source ?? null) === 0) return this.stop(username);
     const row = await this.ctx.db.one<{ user_id: string }>(
       `UPDATE channels c SET paused_at = now() FROM users u
        WHERE u.id = c.user_id AND u.username = $1 AND c.live_since IS NOT NULL AND c.paused_at IS NULL
@@ -121,12 +133,12 @@ export class LiveService {
     for (const username of ready) await this.start(username);
   }
 
-  /** Автор не вернулся за `liveGraceSeconds` — эфир завершается. */
+  /** Автор не вернулся вовремя (приложение — `liveGraceSeconds`, OBS — `externalGraceSeconds`) — эфир завершается. */
   async finishExpiredPauses(): Promise<void> {
     const expired = await this.ctx.db.rows<{ username: string }>(
       `SELECT u.username FROM channels c JOIN users u ON u.id = c.user_id
-       WHERE c.paused_at < now() - make_interval(secs => $1)`,
-      [this.ctx.config.liveGraceSeconds],
+       WHERE c.paused_at < now() - make_interval(secs => CASE WHEN c.publish_source = 'obs' THEN $2::float8 ELSE $1::float8 END)`,
+      [this.ctx.config.liveGraceSeconds, this.ctx.config.externalGraceSeconds],
     );
     for (const { username } of expired) await this.stop(username);
   }

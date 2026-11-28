@@ -34,8 +34,11 @@ export function registerMediaRoutes(app: FastifyInstance, live: LiveService, tra
     }
 
     const username = usernameFromPath(body.path);
-    const key = new URLSearchParams(body.query).get("key");
-    if (!username || !key || !(await live.canPublish(username, key))) throw unauthorized("Неверный ключ эфира");
+    const query = new URLSearchParams(body.query);
+    const key = query.get("key");
+    // Приложение добавляет к ключу &source=app; всё остальное — OBS и другие программы.
+    const source = query.get("source") === "app" ? "app" : "obs";
+    if (!username || !key || !(await live.canPublish(username, key, source))) throw unauthorized("Неверный ключ эфира");
     return reply.code(200).send();
   });
 

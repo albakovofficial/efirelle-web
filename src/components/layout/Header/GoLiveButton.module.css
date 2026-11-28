@@ -1,0 +1,58 @@
+.dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff5a61;
+}
+
+/* Идёт эфир: точка мягко пульсирует, как индикатор записи. */
+.pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #ff5a61;
+  animation: pulse 1.6s ease-out infinite;
+}
+
+@keyframes pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.live {
+  background: #d9303a;
+  color: #ffffff;
+}
+
+.live:hover {
+  background: #c22830;
+}
+
+.live .dot,
+.live .pulse::after {
+  background: #ffffff;
+}
+
+.paused {
+  opacity: 0.85;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse::after {
+    animation: none;
+  }
+}

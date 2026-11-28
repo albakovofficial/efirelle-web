@@ -30,6 +30,8 @@ const timer = setInterval(() => {
 }, RECONCILE_INTERVAL_MS);
 const thumbnailsTimer = setInterval(() => {
   services.thumbnails.refresh().catch((error: unknown) => app.log.error(error));
+  // Эфир из OBS после «Остановить трансляцию» заканчивается через ~20 секунд, а не через полминуты сверки.
+  services.live.finishExpiredPauses().catch((error: unknown) => app.log.error(error));
 }, THUMBNAILS_INTERVAL_MS);
 
 async function shutdown(): Promise<void> {

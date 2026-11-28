@@ -19,8 +19,13 @@ export interface Config {
   /** Папка записей эфиров MediaMTX и адрес его сервера воспроизведения записей. */
   recordingsDir: string;
   playbackUrl: string;
-  /** Сколько ждать автора после обрыва, прежде чем завершить эфир; 0 — завершать сразу. */
+  /** Сколько ждать автора после обрыва эфира из приложения, прежде чем завершить эфир; 0 — завершать сразу. */
   liveGraceSeconds: number;
+  /**
+   * То же для OBS и других программ: «Остановить трансляцию» в OBS для сервера неотличимо от обрыва,
+   * поэтому ждём недолго — только чтобы пережить короткий сбой сети (OBS переподключается за секунды).
+   */
+  externalGraceSeconds: number;
   isProduction: boolean;
 }
 
@@ -74,6 +79,7 @@ export function loadConfig(): Config {
     recordingsDir: process.env.RECORDINGS_DIR ?? "/var/lib/efirelle/recordings",
     playbackUrl: process.env.PLAYBACK_URL ?? "http://127.0.0.1:9996",
     liveGraceSeconds: Number(process.env.LIVE_GRACE_SECONDS ?? 300),
+    externalGraceSeconds: Number(process.env.LIVE_GRACE_EXTERNAL_SECONDS ?? 20),
     isProduction: process.env.NODE_ENV === "production",
   };
 }
