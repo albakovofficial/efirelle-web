@@ -12,6 +12,16 @@ const CLIP_SETTLE_MS = 8_000;
 const CLIPS_PER_USER_PER_DAY = 20;
 const CLIP_MAX_BYTES = 80 * 1024 * 1024;
 
+interface RecordingRow {
+  id: string;
+  title: string;
+  category: string;
+  started_at: Date;
+  ended_at: Date;
+  peak_viewers: number;
+  progress: number;
+}
+
 export interface RecordingDto {
   id: string;
   title: string;
@@ -20,7 +30,20 @@ export interface RecordingDto {
   durationSeconds: number;
   peakViewers: number;
   url: string;
+  /** Где этот зритель остановился, секунд; 0 — не смотрел. */
+  progressSeconds: number;
 }
+
+/** Запись, которую зритель начал и не досмотрел. */
+export interface ContinueWatchingDto {
+  channel: ChannelDto;
+  recording: RecordingDto;
+}
+
+/** Досмотренной считается запись, до конца которой осталось меньше этого. */
+const FINISHED_TAIL_SECONDS = 30;
+/** Начатой — запись, просмотренная хотя бы столько. */
+const STARTED_SECONDS = 30;
 
 export interface ClipDto {
   id: string;
@@ -59,28 +82,71 @@ export class RecordingService {
     private readonly channels: ChannelRepository,
   ) {}
 
-  /** Завершённые эфиры канала, записи которых ещё хранятся. */
-  async recordings(channel: ChannelRow): Promise<RecordingDto[]> {
-    const rows = await this.ctx.db.rows<{ id: string; title: string; category: string; started_at: Date; ended_at: Date; peak_viewers: number }>(
-      `SELECT s.id::text, s.title, cat.name AS category, s.started_at, s.ended_at, s.peak_viewers
+  /** Завершённые эфиры канала, записи которых ещё хранятся; с местом, где зритель остановился. */
+  async recordings(channel: ChannelRow, viewerId: string | null = null): Promise<RecordingDto[]> {
+    const rows = await this.ctx.db.rows<RecordingRow>(
+      `SELECT s.id::text, s.title, cat.name AS category, s.started_at, s.ended_at, s.peak_viewers,
+              COALESCE(p.position_seconds, 0) AS progress
        FROM stream_sessions s JOIN categories cat ON cat.id = s.category_id
+       LEFT JOIN watch_progress p ON p.session_id = s.id AND p.user_id = $3
        WHERE s.channel_id = $1 AND s.ended_at IS NOT NULL AND s.started_at > now() - make_interval(hours => $2)
          AND s.ended_at - s.started_at > interval '1 minute'
        ORDER BY s.started_at DESC LIMIT 20`,
-      [channel.id, RECORDINGS_KEEP_HOURS],
+      [channel.id, RECORDINGS_KEEP_HOURS, viewerId],
     );
-    return rows.map((row) => {
-      const duration = Math.round((row.ended_at.getTime() - row.started_at.getTime()) / 1000);
-      return {
-        id: row.id,
-        title: row.title || `Эфир ${channel.display_name}`,
-        category: row.category,
-        startedAt: row.started_at.toISOString(),
-        durationSeconds: duration,
-        peakViewers: row.peak_viewers,
-        url: this.playbackLink(channel.username, row.started_at, duration),
-      };
-    });
+    return rows.map((row) => this.toRecording(row, channel.username, channel.display_name));
+  }
+
+  /** «Продолжить просмотр»: начатые и не досмотренные записи, последние первыми. */
+  async continueWatching(viewerId: string, limit = 10): Promise<ContinueWatchingDto[]> {
+    const rows = await this.ctx.db.rows<RecordingRow & { username: string }>(
+      `SELECT s.id::text, s.title, cat.name AS category, s.started_at, s.ended_at, s.peak_viewers,
+              p.position_seconds AS progress, u.username
+       FROM watch_progress p
+       JOIN stream_sessions s ON s.id = p.session_id
+       JOIN categories cat ON cat.id = s.category_id
+       JOIN users u ON u.id = s.channel_id
+       WHERE p.user_id = $1 AND s.ended_at IS NOT NULL AND s.started_at > now() - make_interval(hours => $2)
+         AND p.position_seconds >= $3
+         AND p.position_seconds < EXTRACT(EPOCH FROM s.ended_at - s.started_at) - $4
+         AND u.banned_at IS NULL
+       ORDER BY p.updated_at DESC LIMIT $5`,
+      [viewerId, RECORDINGS_KEEP_HOURS, STARTED_SECONDS, FINISHED_TAIL_SECONDS, limit],
+    );
+    const result: ContinueWatchingDto[] = [];
+    for (const row of rows) {
+      const channel = await this.channels.bySlug(row.username);
+      if (!channel) continue;
+      result.push({ channel: this.channels.toChannel(channel), recording: this.toRecording(row, channel.username, channel.display_name) });
+    }
+    return result;
+  }
+
+  /** Запоминает, где зритель остановился; записи, которой уже нет, нет и прогресса. */
+  async saveProgress(viewerId: string, sessionId: string, positionSeconds: number): Promise<void> {
+    if (!/^\d{1,18}$/.test(sessionId)) throw notFound("Запись не найдена");
+    const saved = await this.ctx.db.pool.query(
+      `INSERT INTO watch_progress (user_id, session_id, position_seconds)
+       SELECT $1, s.id, LEAST($3, EXTRACT(EPOCH FROM s.ended_at - s.started_at)::int) FROM stream_sessions s
+       WHERE s.id = $2::bigint AND s.ended_at IS NOT NULL
+       ON CONFLICT (user_id, session_id) DO UPDATE SET position_seconds = EXCLUDED.position_seconds, updated_at = now()`,
+      [viewerId, sessionId, Math.max(0, Math.round(positionSeconds))],
+    );
+    if (saved.rowCount === 0) throw notFound("Запись не найдена");
+  }
+
+  private toRecording(row: RecordingRow, username: string, displayName: string): RecordingDto {
+    const duration = Math.round((row.ended_at.getTime() - row.started_at.getTime()) / 1000);
+    return {
+      id: row.id,
+      title: row.title || `Эфир ${displayName}`,
+      category: row.category,
+      startedAt: row.started_at.toISOString(),
+      durationSeconds: duration,
+      peakViewers: row.peak_viewers,
+      url: this.playbackLink(username, row.started_at, duration),
+      progressSeconds: row.progress,
+    };
   }
 
   async clipsOfChannel(channelId: string, limit = 12): Promise<ClipDto[]> {

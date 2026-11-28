@@ -60,7 +60,7 @@ export function registerChannelRoutes(
       emotes: await profile.emotes(channel.id),
       schedule: await schedule.ofChannel(channel.id, viewerId),
       chatRules: await moderation.rules(channel.id),
-      recordings: await recordings.recordings(channel),
+      recordings: await recordings.recordings(channel, viewerId),
       clips: await recordings.clipsOfChannel(channel.id),
     };
   });

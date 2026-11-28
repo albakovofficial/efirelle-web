@@ -71,6 +71,7 @@ export function registerDiscoveryRoutes(
       forYou: live,
       upcoming: await schedule.upcoming(request.viewer?.id ?? null),
       clips: await recordings.popularClips(8),
+      continueWatching: request.viewer ? await recordings.continueWatching(request.viewer.id) : [],
     };
   });
 
