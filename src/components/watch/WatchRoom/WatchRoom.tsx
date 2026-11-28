@@ -19,6 +19,7 @@ type ServerEvent =
   | { type: "moment"; moment: Moment }
   | { type: "raid"; target: string; targetName: string }
   | { type: "rules"; rules: ChatRules }
+  | { type: "paused"; paused: boolean }
   | { type: "error"; message: string };
 
 interface WatchRoomState {
@@ -28,6 +29,8 @@ interface WatchRoomState {
   entries: ChatEntry[];
   markers: Moment[];
   prediction: Prediction | null;
+  /** Автор временно пропал — у зрителей замерший кадр и «Автор скоро вернётся». */
+  authorAway: boolean;
   /** Медленный режим и «только подписчики» — меняются сразу у всех. */
   rules: ChatRules;
   connected: boolean;
@@ -61,6 +64,7 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
   const [markers, setMarkers] = useState(watch.markers);
   const [prediction, setPredictionState] = useState(watch.prediction);
   const [rules, setRules] = useState(watch.chatRules);
+  const [authorAway, setAuthorAway] = useState(watch.stream?.paused ?? false);
   const [connected, setConnected] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
@@ -71,6 +75,7 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
     setMarkers(watch.markers);
     setPredictionState(watch.prediction);
     setRules(watch.chatRules);
+    setAuthorAway(watch.stream?.paused ?? false);
   }, [watch]);
 
   const setPrediction = useCallback((next: Prediction) => {
@@ -116,6 +121,9 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
           break;
         case "rules":
           setRules(event.rules);
+          break;
+        case "paused":
+          setAuthorAway(event.paused);
           break;
         case "error":
           setNotice(event.message);
@@ -179,6 +187,7 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
       entries,
       markers,
       prediction,
+      authorAway,
       rules,
       connected,
       notice,
@@ -190,7 +199,7 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
         setEntries((current) => current.filter((entry) => entry.kind !== "message" || entry.authorId !== authorId)),
       dismissNotice: () => setNotice(null),
     }),
-    [watch, viewer, viewers, entries, markers, prediction, rules, connected, notice, send, setPrediction],
+    [watch, viewer, viewers, entries, markers, prediction, authorAway, rules, connected, notice, send, setPrediction],
   );
 
   return <WatchRoomContext.Provider value={value}>{children}</WatchRoomContext.Provider>;

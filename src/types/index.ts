@@ -32,6 +32,8 @@ export interface Stream {
   playbackUrl: string;
   /** Доступные качества; первое — исходное. */
   qualities: { label: string; url: string }[];
+  /** Автор временно пропал (свернул приложение, звонок, нет интернета) — эфир ждёт его 5 минут. */
+  paused: boolean;
 }
 
 export type MomentKind = "raid" | "prediction" | "chatPeak" | "giveaway" | "highlight";

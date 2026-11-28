@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge, LiveBadge } from "@/components/ui/Badge/Badge";
 import { Thumbnail } from "@/components/ui/Thumbnail/Thumbnail";
 import { formatCount, VIEWER_FORMS } from "@/lib/format";
@@ -16,10 +16,12 @@ interface PlayerProps {
   viewers: number;
   /** Вошёл ли зритель: только тогда можно сделать клип. */
   canClip: boolean;
+  /** Автор временно пропал: поверх замершего кадра «Автор скоро вернётся». */
+  authorAway?: boolean;
 }
 
 /** Плеер прямого эфира: видео, бейджи поверх, управление снизу. */
-export function Player({ stream, viewers, canClip }: PlayerProps) {
+export function Player({ stream, viewers, canClip, authorAway = false }: PlayerProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HlsVideoHandle>(null);
   const [paused, setPaused] = useState(false);
@@ -30,6 +32,13 @@ export function Player({ stream, viewers, canClip }: PlayerProps) {
   // Пропало выбранное качество (перекодирование выключили) — возвращаемся к исходному.
   const source = stream.qualities.some((q) => q.url === quality) ? quality : stream.playbackUrl;
   const duration = stream.durationSeconds + useElapsedSeconds(stream.id);
+  // Автор вернулся после паузы — медиасервер начал поток заново, видео подключается заново.
+  const [resumes, setResumes] = useState(0);
+  const wasAway = useRef(authorAway);
+  useEffect(() => {
+    if (wasAway.current && !authorAway) setResumes((count) => count + 1);
+    wasAway.current = authorAway;
+  }, [authorAway]);
 
   function togglePlay() {
     if (paused) setPaused(false);
@@ -58,6 +67,7 @@ export function Player({ stream, viewers, canClip }: PlayerProps) {
       <div ref={frameRef} className={styles.frame}>
         <Thumbnail tone={stream.tone} radius="lg">
           <HlsVideo
+            key={resumes}
             ref={videoRef}
             src={source}
             muted={muted}
@@ -69,7 +79,13 @@ export function Player({ stream, viewers, canClip }: PlayerProps) {
             <LiveBadge />
             <Badge variant="glass">{formatCount(viewers, VIEWER_FORMS, { compact: false })}</Badge>
           </span>
-          {status !== "playing" && (
+          {authorAway ? (
+            <span className={styles.notice}>
+              <strong>Автор скоро вернётся</strong>
+              <br />
+              Эфир на паузе — чат продолжается
+            </span>
+          ) : status !== "playing" && (
             <span className={styles.notice}>
               {status === "error" ? "Не удаётся загрузить эфир. Попробуйте обновить страницу" : "Подключаемся к эфиру…"}
             </span>

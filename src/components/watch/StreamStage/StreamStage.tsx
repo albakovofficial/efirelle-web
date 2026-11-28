@@ -11,13 +11,13 @@ import styles from "./StreamStage.module.css";
 
 /** Сцена канала: плеер (или заставка «не в сети»), блок канала, моменты, расписание, «О канале», клипы и записи. */
 export function StreamStage({ children }: { children?: ReactNode }) {
-  const { watch, viewer, viewers, markers } = useWatchRoom();
+  const { watch, viewer, viewers, markers, authorAway } = useWatchRoom();
   const { stream, channel } = watch;
 
   return (
     <>
       {stream ? (
-        <Player stream={stream} viewers={viewers} canClip={viewer !== null} />
+        <Player stream={stream} viewers={viewers} canClip={viewer !== null} authorAway={authorAway} />
       ) : (
         <div className={styles.offline}>
           <Thumbnail tone={channel.tone} radius="lg">
