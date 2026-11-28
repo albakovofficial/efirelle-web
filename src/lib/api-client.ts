@@ -23,6 +23,9 @@ type AuthResult = { token: string; user: Viewer };
 
 export const api = {
   /** Идёт ли сейчас свой эфир (из OBS или приложения) — для кнопки «В эфире» в шапке. */
+  studioActivity: () =>
+    call<{ items: { kind: string; id: string; who: string | null; text: string | null; at: string }[]; newFollowers: number }>("/api/studio/activity"),
+  endStream: () => call<{ ok: true }>("/api/studio/end", "POST", {}),
   myLive: () => call<{ live: boolean; since: string | null; paused: boolean }>("/api/me/live"),
   register: (data: { email: string; password: string; username: string; displayName: string }) =>
     call<AuthResult>("/api/auth/register", "POST", data),

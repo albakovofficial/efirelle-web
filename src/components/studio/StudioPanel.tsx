@@ -62,7 +62,7 @@ export function StudioPanel({ studio, categories }: { studio: Studio; categories
   );
 }
 
-function IngestCard({ ingest }: { ingest: Studio["ingest"] }) {
+export function IngestCard({ ingest }: { ingest: Studio["ingest"] }) {
   const [streamKey, setStreamKey] = useState(ingest.streamKey);
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -112,7 +112,7 @@ function IngestCard({ ingest }: { ingest: Studio["ingest"] }) {
   );
 }
 
-function SettingsCard({ settings, categories, onSaved }: { settings: Studio["settings"]; categories: Category[]; onSaved: () => void }) {
+export function SettingsCard({ settings, categories, onSaved }: { settings: Studio["settings"]; categories: Category[]; onSaved: () => void }) {
   const { busy, message, onSubmit } = useSubmit(async ({ title = "", categoryId = "", tags = "" }) => {
     await api.updateStudio({
       title: title.trim(),
@@ -146,7 +146,7 @@ function SettingsCard({ settings, categories, onSaved }: { settings: Studio["set
   );
 }
 
-function PredictionCardStudio({ studio, onChange }: { studio: Studio; onChange: () => void }) {
+export function PredictionCardStudio({ studio, onChange }: { studio: Studio; onChange: () => void }) {
   const prediction = studio.prediction;
   const [outcomeCount, setOutcomeCount] = useState(2);
   const [busy, setBusy] = useState(false);
@@ -235,7 +235,7 @@ function PredictionCardStudio({ studio, onChange }: { studio: Studio; onChange: 
   );
 }
 
-function LiveToolsCard() {
+export function LiveToolsCard() {
   const moment = useSubmit(async ({ text = "" }) => {
     await api.addMoment(text.trim());
     return "Момент отмечен — он появился в ленте «Живые моменты»";
@@ -263,7 +263,7 @@ function LiveToolsCard() {
   );
 }
 
-function BansCard({ bans, onChange }: { bans: Studio["bans"]; onChange: () => void }) {
+export function BansCard({ bans, onChange }: { bans: Studio["bans"]; onChange: () => void }) {
   const add = useSubmit(async ({ username = "", minutes = "" }) => {
     await api.ban(username.trim().toLowerCase(), minutes ? Number(minutes) : null);
     onChange();

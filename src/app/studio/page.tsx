@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { FollowingSidebar } from "@/components/layout/FollowingSidebar/FollowingSidebar";
-import { PageShell } from "@/components/layout/PageShell/PageShell";
-import { StudioPanel } from "@/components/studio/StudioPanel";
-import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
-import { getAllCategories, getFollowingLive, getStudio } from "@/data/api";
+import { StudioDashboard } from "@/components/studio/StudioDashboard/StudioDashboard";
+import { WatchRoomProvider } from "@/components/watch/WatchRoom/WatchRoom";
+import { getAllCategories, getChannelWatch, getCurrentViewer, getStudio } from "@/data/api";
 import { loginHref } from "@/lib/routes";
 
-export const metadata: Metadata = { title: "Студия", robots: { index: false } };
+export const metadata: Metadata = { title: "Управление трансляцией", robots: { index: false } };
 
-/** Студия автора: всё для эфира в одном месте. */
+/**
+ * Студия автора — управление трансляцией: статус и счётчики, свой эфир, вкладки настроек,
+ * журнал действий и чат. Комната своего канала даёт зрителей, паузу и чат в реальном времени.
+ */
 export default async function StudioPage() {
-  const [studio, categories, following] = await Promise.all([getStudio(), getAllCategories(), getFollowingLive()]);
-  if (!studio) redirect(loginHref("/studio"));
+  const [studio, categories, viewer] = await Promise.all([getStudio(), getAllCategories(), getCurrentViewer()]);
+  if (!studio || !viewer) redirect(loginHref("/studio"));
+  const watch = await getChannelWatch(studio.channel.slug);
+  if (!watch) redirect(loginHref("/studio"));
 
   return (
-    <PageShell sidebar={<FollowingSidebar streams={following} />}>
-      <PageHeader title="Студия" subtitle="Подключение, настройки эфира, прогнозы и модерация чата" />
-      <StudioPanel studio={studio} categories={categories} />
-    </PageShell>
+    <WatchRoomProvider watch={watch} viewer={viewer}>
+      <StudioDashboard studio={studio} categories={categories} />
+    </WatchRoomProvider>
   );
 }

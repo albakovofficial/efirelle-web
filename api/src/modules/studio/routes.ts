@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { randomToken } from "../../lib/crypto.js";
-import { badRequest, notFound, parse } from "../../lib/http.js";
+import { badRequest, conflict, notFound, parse } from "../../lib/http.js";
 import { isTextAllowed } from "../../lib/profanity.js";
 import { requireViewer } from "../auth/sessions.js";
 import type { ChannelRepository } from "../channels/repository.js";
@@ -10,6 +10,7 @@ import type { ChatService } from "../chat/service.js";
 import type { MomentService } from "../moments/service.js";
 import type { PredictionService } from "../predictions/service.js";
 import type { ProfileService } from "../profile/service.js";
+import type { LiveService } from "../media/service.js";
 import type { ModerationService } from "../moderation/service.js";
 import type { ScheduleService } from "../schedule/service.js";
 
@@ -51,9 +52,64 @@ export function registerStudioRoutes(
     profile: ProfileService;
     schedule: ScheduleService;
     moderation: ModerationService;
+    live: LiveService;
   },
 ): void {
-  const { predictions, moments, chat, profile, schedule, moderation } = services;
+  const { predictions, moments, chat, profile, schedule, moderation, live } = services;
+  /**
+   * Журнал действий студии: подписки, клипы зрителей, жалобы в чате, моменты и завершённые прогнозы за 30 дней,
+   * новые сначала. И сколько подписались за текущий эфир — для счётчика сверху.
+   */
+  app.get("/api/studio/activity", async (request) => {
+    const viewer = requireViewer(request);
+    const items = await ctx.db.rows<{ kind: string; id: string; who: string | null; text: string | null; at: Date }>(
+      `SELECT * FROM (
+         SELECT 'follow' AS kind, 'f-' || f.follower_id AS id, u.display_name AS who, NULL::text AS text, f.created_at AS at
+           FROM follows f JOIN users u ON u.id = f.follower_id WHERE f.channel_id = $1
+         UNION ALL
+         SELECT 'clip', 'c-' || c.id, cu.display_name, c.title, c.created_at
+           FROM clips c LEFT JOIN users cu ON cu.id = c.creator_id WHERE c.channel_id = $1 AND c.status <> 'failed'
+         UNION ALL
+         SELECT 'report', 'r-' || r.id, t.display_name, r.reason, r.created_at
+           FROM reports r JOIN users t ON t.id = r.target_user_id WHERE r.channel_id = $1
+         UNION ALL
+         SELECT m.kind, 'm-' || m.id, NULL, m.text, m.created_at FROM moments m WHERE m.channel_id = $1
+         UNION ALL
+         SELECT 'predictionEnded', 'p-' || p.id, NULL, p.question, p.closes_at
+           FROM predictions p WHERE p.channel_id = $1 AND p.winning_outcome_id IS NOT NULL
+       ) activity
+       WHERE at > now() - interval '30 days'
+       ORDER BY at DESC LIMIT 40`,
+      [viewer.id],
+    );
+    const session = await ctx.db.one<{ new_followers: number }>(
+      `SELECT count(f.follower_id)::int AS new_followers FROM channels c
+       LEFT JOIN follows f ON f.channel_id = c.user_id AND c.live_since IS NOT NULL AND f.created_at >= c.live_since
+       WHERE c.user_id = $1`,
+      [viewer.id],
+    );
+    return {
+      items: items.map((item) => ({ kind: item.kind, id: item.id, who: item.who, text: item.text, at: item.at.toISOString() })),
+      newFollowers: session?.new_followers ?? 0,
+    };
+  });
+
+  /**
+   * «Завершить эфир» в студии. Пока OBS шлёт видео, эфир завершает только OBS («Остановить трансляцию»):
+   * иначе он тут же переподключится и начнёт новый эфир. Эфир на паузе (автор пропал) завершается сразу.
+   */
+  app.post("/api/studio/end", async (request) => {
+    const viewer = requireViewer(request);
+    const row = await ctx.db.one<{ live_since: Date | null; paused_at: Date | null }>(
+      "SELECT live_since, paused_at FROM channels WHERE user_id = $1",
+      [viewer.id],
+    );
+    if (!row?.live_since) return { ok: true };
+    if (!row.paused_at) throw conflict("Эфир ещё идёт: нажмите «Остановить трансляцию» в OBS или в приложении", "still_publishing");
+    await live.stop(viewer.username);
+    return { ok: true };
+  });
+
   app.get("/api/studio", async (request) => {
     const viewer = requireViewer(request);
     const channel = await channels.byId(viewer.id);

@@ -114,7 +114,7 @@ export async function buildApp(
   registerChannelRoutes(app, ctx, channels, { moments, predictions, chat, profile, schedule, recordings, moderation });
   registerChatRoutes(app, ctx, channels, chat);
   registerPredictionRoutes(app, predictions);
-  registerStudioRoutes(app, ctx, channels, { predictions, moments, chat, profile, schedule, moderation });
+  registerStudioRoutes(app, ctx, channels, { predictions, moments, chat, profile, schedule, moderation, live });
   registerModerationRoutes(app, moderation);
   registerStatsRoutes(app, stats);
   registerAdminRoutes(app, ctx, transcoder);
