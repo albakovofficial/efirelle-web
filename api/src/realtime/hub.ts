@@ -20,6 +20,9 @@ export type ServerEvent =
   | { type: "paused"; paused: boolean }
   /** Автор поменял правила чата (медленный режим, «только подписчики»). */
   | { type: "rules"; rules: { slowModeSeconds: number; followersOnly: boolean } }
+  /** Автор или модератор закрепил сообщение (или снял закреп). */
+  | { type: "pinned"; pin: unknown }
+  | { type: "unpinned" }
   | { type: "error"; message: string };
 
 /**
