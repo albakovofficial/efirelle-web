@@ -228,6 +228,10 @@ location /hls/ {
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_buffering off;
+    # MediaMTX 1.18+ сначала переадресует зрителя на «?cookieCheck=1» (так он следит за сессиями) —
+    # адресом без нашего /hls/, и браузер получал 404. Возвращаем префикс в переадресации и в cookie.
+    proxy_redirect ~^(https?://[^/]+)?/(.*)$ /hls/$2;
+    proxy_cookie_path ~^/(.*)$ /hls/$1;
 }
 EOF
 if [ -f "$SITE" ] && ! grep -q efirelle-api.conf "$SITE"; then
