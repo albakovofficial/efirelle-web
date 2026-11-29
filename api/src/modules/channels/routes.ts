@@ -56,6 +56,7 @@ export function registerChannelRoutes(
       markers: await moments.ofCurrentSession(channel.id),
       prediction: await predictions.current(channel.id, viewerId),
       chat: await chat.history(channel.id, viewerId),
+      pinned: await chat.pinned(channel.id),
       about: await profile.about(channel.id),
       emotes: await profile.emotes(channel.id),
       schedule: await schedule.ofChannel(channel.id, viewerId),

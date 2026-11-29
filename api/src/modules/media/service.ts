@@ -147,7 +147,8 @@ export class LiveService {
          WHERE u.username = $1 AND s.id = c.current_session_id
          RETURNING c.user_id
        )
-       UPDATE channels SET live_since = NULL, current_session_id = NULL, paused_at = NULL
+       UPDATE channels SET live_since = NULL, current_session_id = NULL, paused_at = NULL,
+         pinned_message_id = NULL, pinned_by = NULL, pinned_at = NULL, pinned_until = NULL
        WHERE user_id = (SELECT user_id FROM ended) RETURNING user_id`,
       [username],
     );

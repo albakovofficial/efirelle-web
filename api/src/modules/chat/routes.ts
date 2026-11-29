@@ -5,12 +5,15 @@ import { HttpError, notFound, parse } from "../../lib/http.js";
 import { send, type ChatClient } from "../../realtime/hub.js";
 import { requireViewer } from "../auth/sessions.js";
 import type { ChannelRepository } from "../channels/repository.js";
-import { MAX_MESSAGE_LENGTH, REPORT_REASONS, type ChatService } from "./service.js";
+import { MAX_MESSAGE_LENGTH, PIN_MINUTES, REPORT_REASONS, type ChatService } from "./service.js";
 
 const replyTo = z.string().regex(/^\d{1,18}$/).optional();
 const clientMessage = z.object({ type: z.literal("send"), text: z.string().max(MAX_MESSAGE_LENGTH * 2), replyTo });
 const sendBody = z.object({ text: z.string().max(MAX_MESSAGE_LENGTH * 2), replyTo });
 const reportBody = z.object({ reason: z.enum(REPORT_REASONS, { message: "Выберите причину жалобы" }) });
+const pinBody = z.object({
+  minutes: z.union([z.literal(PIN_MINUTES[0]), z.literal(PIN_MINUTES[1]), z.null()], { message: "Выберите, на сколько закрепить" }),
+});
 const blockParams = z.object({ username: z.string().trim().toLowerCase().max(24) });
 
 type SlugParams = { Params: { slug: string } };
@@ -36,7 +39,7 @@ export function registerChatRoutes(app: FastifyInstance, ctx: AppContext, channe
 
   /**
    * WebSocket чата. Сразу после подключения приходит число зрителей; затем события
-   * message / deleted / viewers / live / prediction / moment / raid. Писать могут только вошедшие.
+   * message / deleted / pinned / unpinned / viewers / live / prediction / moment / raid. Писать могут только вошедшие.
    */
   app.get<SlugParams>("/api/channels/:slug/ws", { websocket: true }, async (socket, request) => {
     const channel = await channels.bySlug(request.params.slug);
@@ -73,6 +76,21 @@ export function registerChatRoutes(app: FastifyInstance, ctx: AppContext, channe
 
   app.delete<IdParams>("/api/chat/messages/:id", async (request) => {
     await chat.delete(requireViewer(request), request.params.id);
+    return { ok: true };
+  });
+
+  /** Закрепить сообщение: автор эфира или модератор. `minutes: null` — до конца эфира. */
+  app.put<IdParams>("/api/chat/messages/:id/pin", async (request) => {
+    const viewer = requireViewer(request);
+    const { minutes } = parse(pinBody, request.body);
+    return { pin: await chat.pin(viewer, request.params.id, minutes) };
+  });
+
+  app.delete<SlugParams>("/api/channels/:slug/chat/pin", async (request) => {
+    const viewer = requireViewer(request);
+    const channel = await channels.bySlug(request.params.slug);
+    if (!channel) throw notFound("Канал не найден");
+    await chat.unpin(viewer, channel.id);
     return { ok: true };
   });
 

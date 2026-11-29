@@ -30,6 +30,18 @@ export interface ChatMessageDto {
   createdAt: string;
 }
 
+/** Закреплённое сообщение: что закреплено, кем (автор эфира или модератор), когда и до какого времени. */
+export interface ChatPinDto {
+  message: ChatMessageDto;
+  pinnedBy: { name: string; slug: string; role: "broadcaster" | "moderator" };
+  pinnedAt: string;
+  /** null — до конца эфира. */
+  until: string | null;
+}
+
+/** На сколько можно закрепить: минуты или до конца эфира. */
+export const PIN_MINUTES = [5, 30] as const;
+
 interface MessageRow {
   id: string;
   channel_id: string;
@@ -121,6 +133,69 @@ export class ChatService {
     return message;
   }
 
+  /** Закреплённое сообщение канала, если оно ещё не истекло и не удалено. */
+  async pinned(channelId: string): Promise<ChatPinDto | null> {
+    const pin = await this.ctx.db.one<{
+      message_id: string;
+      pinned_by: string | null;
+      name: string | null;
+      slug: string | null;
+      pinned_at: Date;
+      pinned_until: Date | null;
+    }>(
+      `SELECT c.pinned_message_id::text AS message_id, c.pinned_by, u.display_name AS name, u.username AS slug,
+              c.pinned_at, c.pinned_until
+       FROM channels c
+       JOIN chat_messages m ON m.id = c.pinned_message_id AND m.deleted_at IS NULL
+       LEFT JOIN users u ON u.id = c.pinned_by
+       WHERE c.user_id = $1 AND (c.pinned_until IS NULL OR c.pinned_until > now())`,
+      [channelId],
+    );
+    if (!pin) return null;
+    return {
+      message: await this.byId(pin.message_id),
+      pinnedBy: { name: pin.name ?? "", slug: pin.slug ?? "", role: pin.pinned_by === channelId ? "broadcaster" : "moderator" },
+      pinnedAt: pin.pinned_at.toISOString(),
+      until: pin.pinned_until?.toISOString() ?? null,
+    };
+  }
+
+  /** Закрепить сообщение может автор эфира или модератор; прежнее закреплённое заменяется. */
+  async pin(actor: Viewer, messageId: string, minutes: number | null): Promise<ChatPinDto> {
+    if (!/^\d{1,18}$/.test(messageId)) throw notFound("Сообщение не найдено");
+    const row = await this.ctx.db.one<{ channel_id: string }>(
+      "SELECT channel_id FROM chat_messages WHERE id = $1 AND deleted_at IS NULL",
+      [messageId],
+    );
+    if (!row) throw notFound("Сообщение не найдено");
+    if (row.channel_id !== actor.id && actor.role !== "admin") throw forbidden();
+    await this.ctx.db.pool.query(
+      `UPDATE channels SET pinned_message_id = $2, pinned_by = $3, pinned_at = now(),
+         pinned_until = CASE WHEN $4::int IS NULL THEN NULL ELSE now() + make_interval(mins => $4::int) END
+       WHERE user_id = $1`,
+      [row.channel_id, messageId, actor.id, minutes],
+    );
+    const pin = (await this.pinned(row.channel_id))!;
+    this.ctx.hub.broadcast(row.channel_id, { type: "pinned", pin });
+    return pin;
+  }
+
+  async unpin(actor: Viewer, channelId: string): Promise<void> {
+    if (channelId !== actor.id && actor.role !== "admin") throw forbidden();
+    await this.clearPin(channelId);
+  }
+
+  /** Снять закреп (если `messageIds` заданы — только когда закреплено одно из них) и сообщить зрителям. */
+  private async clearPin(channelId: string, messageIds?: string[]): Promise<void> {
+    const cleared = await this.ctx.db.one(
+      `UPDATE channels SET pinned_message_id = NULL, pinned_by = NULL, pinned_at = NULL, pinned_until = NULL
+       WHERE user_id = $1 AND pinned_message_id IS NOT NULL AND ($2::bigint[] IS NULL OR pinned_message_id = ANY($2::bigint[]))
+       RETURNING 1`,
+      [channelId, messageIds ?? null],
+    );
+    if (cleared) this.ctx.hub.broadcast(channelId, { type: "unpinned" });
+  }
+
   /** Удалить сообщение может владелец канала или администратор. */
   async delete(actor: Viewer, messageId: string): Promise<void> {
     const row = await this.ctx.db.one<{ channel_id: string }>("SELECT channel_id FROM chat_messages WHERE id = $1", [messageId]);
@@ -128,6 +203,7 @@ export class ChatService {
     if (row.channel_id !== actor.id && actor.role !== "admin") throw forbidden();
     await this.ctx.db.pool.query("UPDATE chat_messages SET deleted_at = now() WHERE id = $1", [messageId]);
     this.ctx.hub.broadcast(row.channel_id, { type: "deleted", id: messageId });
+    await this.clearPin(row.channel_id, [messageId]);
   }
 
   /** Бан в чате канала: `minutes = null` — навсегда. Сообщения автора в этом чате скрываются. */
@@ -144,6 +220,7 @@ export class ChatService {
       [channelId, userId],
     );
     for (const { id } of hidden) this.ctx.hub.broadcast(channelId, { type: "deleted", id });
+    if (hidden.length > 0) await this.clearPin(channelId, hidden.map(({ id }) => id));
   }
 
   async unban(channelId: string, userId: string): Promise<void> {
