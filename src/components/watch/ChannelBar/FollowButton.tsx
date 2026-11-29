@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { api } from "@/lib/api-client";
@@ -16,6 +17,7 @@ interface FollowButtonProps {
 export function FollowButton({ slug, channelName, initial, onChange }: FollowButtonProps) {
   const [following, setFollowing] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
 
   async function toggle() {
     const next = !following;
@@ -25,6 +27,8 @@ export function FollowButton({ slug, channelName, initial, onChange }: FollowBut
       const result = next ? await api.follow(slug) : await api.unfollow(slug);
       setFollowing(result.isFollowing);
       onChange(result.followers);
+      // Боковая панель и «Отслеживаемые» сразу с этим каналом, без перезагрузки страницы.
+      router.refresh();
     } catch {
       setFollowing(!next);
     } finally {
