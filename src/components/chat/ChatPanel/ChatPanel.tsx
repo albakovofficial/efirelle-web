@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWatchRoom } from "@/components/watch/WatchRoom/WatchRoom";
 import { Button } from "@/components/ui/Button/Button";
 import { SegmentedControl, type SegmentOption } from "@/components/ui/SegmentedControl/SegmentedControl";
+import { api } from "@/lib/api-client";
 import { rulesHint } from "@/lib/chat-rules";
 import { channelHref, loginHref } from "@/lib/routes";
 import type { ChatMessage } from "@/types";
@@ -12,6 +13,7 @@ import { ChatComposer } from "../ChatComposer/ChatComposer";
 import { ChatLine } from "../ChatLine/ChatLine";
 import { ChatShield } from "../ChatShield/ChatShield";
 import { MessageMenu } from "../MessageMenu/MessageMenu";
+import { PinnedCard } from "../PinnedCard/PinnedCard";
 import { PredictionCard } from "../PredictionCard/PredictionCard";
 import styles from "./ChatPanel.module.css";
 
@@ -32,6 +34,13 @@ export function ChatPanel() {
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const canDelete = watch.isOwner || viewer?.role === "admin";
+  /** Автор эфира и модераторы закрепляют сообщения. */
+  const canPin = canDelete;
+  const { pinned, setPinned } = room;
+  /** Закреп, который зритель скрыл у себя; новый закреп снова виден. */
+  const [hiddenPinKey, setHiddenPinKey] = useState<string | null>(null);
+  const pinKey = pinned ? `${pinned.message.id}:${pinned.pinnedAt}` : null;
+  const clearPin = useCallback(() => setPinned(null), [setPinned]);
 
   const visible = useMemo(
     () => (view === "all" ? entries : entries.filter((e) => e.kind === "event" || isImportant(e.badge))),
@@ -63,6 +72,21 @@ export function ChatPanel() {
         </div>
       )}
 
+      {pinned && pinKey !== hiddenPinKey && (
+        <PinnedCard
+          key={pinKey}
+          pin={pinned}
+          emotes={watch.emotes}
+          username={viewer?.username}
+          canUnpin={canPin}
+          onHide={() => setHiddenPinKey(pinKey)}
+          onUnpin={() => {
+            api.unpin(watch.channel.slug).then(clearPin, () => undefined);
+          }}
+          onExpired={clearPin}
+        />
+      )}
+
       <ol ref={listRef} className={styles.list} aria-live="polite" aria-relevant="additions">
         {visible.length === 0 && <li className={styles.empty}>Сообщений пока нет — напишите первым</li>}
         {visible.map((entry) => (
@@ -72,11 +96,14 @@ export function ChatPanel() {
             emotes={watch.emotes}
             username={viewer?.username}
             menu={
-              viewer && entry.kind === "message" && entry.authorId !== viewer.id ? (
+              viewer && entry.kind === "message" && (entry.authorId !== viewer.id || canPin) ? (
                 <MessageMenu
                   message={entry}
+                  isOwn={entry.authorId === viewer.id}
                   isChannelOwner={watch.isOwner}
                   canDelete={canDelete}
+                  canPin={canPin}
+                  onPinned={setPinned}
                   onDeleted={() => room.removeMessage(entry.id)}
                   onBlocked={() => room.hideAuthor(entry.authorId)}
                   onReply={() => setReplyTo(entry)}

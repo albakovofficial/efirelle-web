@@ -1,0 +1,22 @@
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.icon svg {
+  stroke-width: 2.6;
+}
+
+.author {
+  background: var(--color-author);
+}
+
+.moderator {
+  background: var(--color-moderator);
+}

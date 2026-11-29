@@ -1,0 +1,138 @@
+.card {
+  margin: 10px 12px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  animation: appear 0.22s ease-out;
+}
+
+.author {
+  --pin-accent: var(--color-author);
+  --pin-ink: var(--color-author-ink);
+  background: var(--color-author-tint);
+}
+
+.moderator {
+  --pin-accent: var(--color-moderator);
+  --pin-ink: var(--color-moderator-ink);
+  background: var(--color-moderator-tint);
+}
+
+.toggle {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: var(--pin-accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.chip svg {
+  stroke-width: 2.8;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--pin-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chevron {
+  flex: none;
+  color: var(--pin-ink);
+  transition: transform 0.2s ease;
+}
+
+.open {
+  transform: rotate(180deg);
+}
+
+.text {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.clamped {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  animation: appear 0.18s ease-out;
+}
+
+.when {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pin-ink);
+}
+
+.action {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-surface);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink-soft);
+}
+
+.danger {
+  color: var(--color-author-ink);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .footer {
+    animation: none;
+  }
+}

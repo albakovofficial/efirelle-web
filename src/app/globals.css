@@ -19,6 +19,15 @@
   --color-accent-ink: #1e3fa8;
   --color-brand-wave: #22c3e6;
   --color-live: #d9303a;
+  /* Чат: автор эфира — красный, модератор — изумрудный. */
+  --color-author: #f2303d;
+  --color-author-ink: #c81e2b;
+  --color-author-tint: #fdecee;
+  --color-author-label: #fde0e3;
+  --color-author-label-ink: #c81e2b;
+  --color-moderator: #12b76a;
+  --color-moderator-ink: #067647;
+  --color-moderator-tint: #e7f8ef;
   --color-on-dark: #ffffff;
   --color-glass: rgba(255, 255, 255, 0.84);
   /* Тёмная плашка под белым текстом; в тёмной теме — приподнятая серая. */
@@ -81,6 +90,13 @@
     --color-accent-soft: rgba(91, 127, 255, 0.16);
     --color-accent-ink: #a9bbff;
     --color-live: #e5484d;
+    --color-author: #ff4651;
+    --color-author-ink: #ff8d95;
+    --color-author-tint: #3a1e24;
+    --color-author-label: #5a2128;
+    --color-author-label-ink: #ffb3b9;
+    --color-moderator-ink: #6ce9a6;
+    --color-moderator-tint: #12301f;
     --color-glass: rgba(27, 27, 34, 0.86);
     --color-ink-surface: #2e2e38;
     --color-ink-surface-hover: #3a3a46;

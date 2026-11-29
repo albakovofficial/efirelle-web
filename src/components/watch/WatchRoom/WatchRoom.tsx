@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { chatSocketUrl } from "@/lib/api-client";
 import { channelHref } from "@/lib/routes";
-import type { ChannelWatch, ChatEntry, ChatMessage, ChatRules, Moment, Prediction, Viewer } from "@/types";
+import type { ChannelWatch, ChatEntry, ChatMessage, ChatPin, ChatRules, Moment, Prediction, Viewer } from "@/types";
 
 const MAX_ENTRIES = 200;
 const RECONNECT_MAX_MS = 15_000;
@@ -20,6 +20,8 @@ type ServerEvent =
   | { type: "raid"; target: string; targetName: string }
   | { type: "rules"; rules: ChatRules }
   | { type: "paused"; paused: boolean }
+  | { type: "pinned"; pin: ChatPin }
+  | { type: "unpinned" }
   | { type: "error"; message: string };
 
 interface WatchRoomState {
@@ -33,6 +35,9 @@ interface WatchRoomState {
   authorAway: boolean;
   /** Медленный режим и «только подписчики» — меняются сразу у всех. */
   rules: ChatRules;
+  /** Закреплённое сообщение. */
+  pinned: ChatPin | null;
+  setPinned: (pin: ChatPin | null) => void;
   connected: boolean;
   /** Последняя ошибка чата («слишком часто», «сообщение не прошло фильтр»). */
   notice: string | null;
@@ -64,6 +69,7 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
   const [markers, setMarkers] = useState(watch.markers);
   const [prediction, setPredictionState] = useState(watch.prediction);
   const [rules, setRules] = useState(watch.chatRules);
+  const [pinned, setPinned] = useState(watch.pinned ?? null);
   const [authorAway, setAuthorAway] = useState(watch.stream?.paused ?? false);
   const [connected, setConnected] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -75,6 +81,7 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
     setMarkers(watch.markers);
     setPredictionState(watch.prediction);
     setRules(watch.chatRules);
+    setPinned(watch.pinned ?? null);
     setAuthorAway(watch.stream?.paused ?? false);
   }, [watch]);
 
@@ -94,6 +101,13 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
           break;
         case "deleted":
           setEntries((current) => current.filter((entry) => entry.id !== event.id));
+          setPinned((current) => (current?.message.id === event.id ? null : current));
+          break;
+        case "pinned":
+          setPinned(event.pin);
+          break;
+        case "unpinned":
+          setPinned(null);
           break;
         case "viewers":
           setViewers(event.count);
@@ -189,6 +203,8 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
       prediction,
       authorAway,
       rules,
+      pinned,
+      setPinned,
       connected,
       notice,
       send,
@@ -199,7 +215,7 @@ export function WatchRoomProvider({ watch, viewer, children }: { watch: ChannelW
         setEntries((current) => current.filter((entry) => entry.kind !== "message" || entry.authorId !== authorId)),
       dismissNotice: () => setNotice(null),
     }),
-    [watch, viewer, viewers, entries, markers, prediction, authorAway, rules, connected, notice, send, setPrediction],
+    [watch, viewer, viewers, entries, markers, prediction, authorAway, rules, pinned, connected, notice, send, setPrediction],
   );
 
   return <WatchRoomContext.Provider value={value}>{children}</WatchRoomContext.Provider>;

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChannelAbout, ChannelLink, ChannelStatus, Clip, Emote, ModerationSettings, Prediction, PushStatus, ReportReason, ScheduledStream, Studio, Viewer } from "@/types";
+import type { ChannelAbout, ChannelLink, ChannelStatus, ChatPin, Clip, Emote, ModerationSettings, Prediction, PushStatus, ReportReason, ScheduledStream, Studio, Viewer } from "@/types";
 import { apiRequest } from "./api-request";
 
 export { ApiError } from "./api-request";
@@ -43,6 +43,9 @@ export const api = {
     call<{ prediction: Prediction }>(`/api/predictions/${predictionId}/vote`, "POST", { outcomeId }),
   report: (messageId: string, reason: ReportReason) => call<{ ok: true }>(`/api/chat/messages/${messageId}/report`, "POST", { reason }),
   deleteMessage: (messageId: string) => call<{ ok: true }>(`/api/chat/messages/${messageId}`, "DELETE"),
+  /** Закрепить сообщение: `minutes: null` — до конца эфира. */
+  pin: (messageId: string, minutes: 5 | 30 | null) => call<{ pin: ChatPin }>(`/api/chat/messages/${messageId}/pin`, "PUT", { minutes }),
+  unpin: (slug: string) => call<{ ok: true }>(`/api/channels/${slug}/chat/pin`, "DELETE"),
   block: (username: string) => call<{ ok: true }>(`/api/me/blocks/${username}`, "PUT"),
   unblock: (username: string) => call<{ ok: true }>(`/api/me/blocks/${username}`, "DELETE"),
 

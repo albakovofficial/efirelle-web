@@ -75,12 +75,23 @@ export interface ChatMessage {
   author: string;
   authorSlug: string;
   authorId: string;
+  /** Аватарка автора: инициалы и картинка, если загружена. */
+  initials?: string;
+  avatarUrl?: string | null;
   tone: Tone;
   badge?: ChatBadge;
   text: string;
   /** Ответ на сообщение: кому и начало исходного текста. */
   replyTo?: { id: string; author: string; text: string };
   createdAt: string;
+}
+
+/** Закреплённое сообщение: кто закрепил (автор эфира или модератор) и до какого времени (null — до конца эфира). */
+export interface ChatPin {
+  message: ChatMessage;
+  pinnedBy: { name: string; slug: string; role: "broadcaster" | "moderator" };
+  pinnedAt: string;
+  until: string | null;
 }
 
 /** Служебное событие в ленте чата (рейд, начало эфира). Живёт только на экране. */
@@ -148,6 +159,8 @@ export interface ChannelWatch extends ChannelStatus {
   recordings: Recording[];
   clips: Clip[];
   chatRules: ChatRules;
+  /** Закреплённое сообщение чата. */
+  pinned: ChatPin | null;
 }
 
 /** Правила чата канала, которые видят зрители. */
