@@ -31,7 +31,7 @@ export function StreamStage({ children }: { children?: ReactNode }) {
       {children}
       {stream && <StreamMoments markers={markers} />}
       <ChannelAbout name={channel.name} about={watch.about} schedule={watch.schedule} signedIn={viewer !== null} />
-      <RecordingsSection recordings={watch.recordings} clips={watch.clips} />
+      <RecordingsSection recordings={watch.recordings} clips={watch.clips} canDelete={watch.isOwner} />
     </>
   );
 }

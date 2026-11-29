@@ -51,6 +51,7 @@ export function StudioPanel({ studio, categories }: { studio: Studio; categories
 
       <IngestCard ingest={studio.ingest} />
       <SettingsCard settings={studio.settings} categories={categories} onSaved={refresh} />
+      <RecordingsCard initial={studio.saveRecordings} />
       <AppearanceCard studio={studio} onChange={refresh} />
       <ScheduleStudioCard studio={studio} categories={categories} onChange={refresh} />
       <PredictionCardStudio studio={studio} onChange={refresh} />
@@ -142,6 +143,48 @@ export function SettingsCard({ settings, categories, onSaved }: { settings: Stud
       <Button type="submit" variant="dark" disabled={busy}>
         {busy ? "Сохраняем…" : "Сохранить"}
       </Button>
+    </FormCard>
+  );
+}
+
+/**
+ * «Сохранять эфиры»: включено — после эфира остаётся запись на 3 дня, зрители пересматривают и перематывают её.
+ * Выключено — эфир не сохраняется. Переключили во время эфира — решение действует и на него.
+ */
+export function RecordingsCard({ initial }: { initial: boolean }) {
+  const [save, setSave] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggle(next: boolean) {
+    setBusy(true);
+    setSave(next);
+    try {
+      setSave((await api.setSaveRecordings(next)).saveRecordings);
+      setError(null);
+    } catch (cause) {
+      setSave(!next);
+      setError(cause instanceof Error ? cause.message : "Не удалось сохранить");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <FormCard
+      as="div"
+      title="Сохранять эфиры"
+      subtitle={
+        save
+          ? "Включено: после эфира останется запись — зрители смогут пересмотреть и перемотать её. Записи хранятся 3 дня, удалить можно на странице канала"
+          : "Выключено: эфир закончится — записи не будет"
+      }
+    >
+      <label className={styles.switchRow}>
+        <input type="checkbox" role="switch" className={styles.switch} checked={save} disabled={busy} onChange={(event) => void toggle(event.target.checked)} />
+        <span>{save ? "Эфиры сохраняются" : "Эфиры не сохраняются"}</span>
+      </label>
+      {error && <p className={styles.error}>{error}</p>}
     </FormCard>
   );
 }

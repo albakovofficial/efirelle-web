@@ -60,6 +60,8 @@ describe("Записи эфиров и клипы", () => {
   });
 
   it("запись завершённого эфира появляется на странице канала", async () => {
+    // «Сохранять эфиры» включили прямо во время эфира — этот эфир сохранится.
+    await t.app.inject({ method: "PUT", url: "/api/studio/recordings", headers: auth(owner), payload: { save: true } });
     await t.ctx.db.pool.query("UPDATE stream_sessions SET started_at = now() - interval '10 minutes' WHERE channel_id = $1", [owner.id]);
     await t.app.inject({ method: "POST", url: "/api/internal/media/not-ready?path=live/kai" });
     const watch = (await t.app.inject({ method: "GET", url: "/api/channels/kai/watch" })).json();

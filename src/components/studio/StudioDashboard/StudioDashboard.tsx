@@ -14,7 +14,7 @@ import { useElapsedSeconds } from "@/lib/useElapsedSeconds";
 import type { Category, Studio } from "@/types";
 import { ModerationCard } from "../ModerationCard/ModerationCard";
 import { AppearanceCard, EmotesCard, ScheduleStudioCard } from "../StudioChannelCards";
-import { BansCard, IngestCard, LiveToolsCard, PredictionCardStudio, SettingsCard } from "../StudioPanel";
+import { BansCard, IngestCard, LiveToolsCard, PredictionCardStudio, RecordingsCard, SettingsCard } from "../StudioPanel";
 import { ActivityLog } from "./ActivityLog";
 import styles from "./StudioDashboard.module.css";
 
@@ -117,7 +117,12 @@ export function StudioDashboard({ studio, categories }: { studio: Studio; catego
           </nav>
 
           <div key={tab} className={styles.tabContent} role="tabpanel">
-            {tab === "about" && <SettingsCard settings={studio.settings} categories={categories} onSaved={refresh} />}
+            {tab === "about" && (
+              <>
+                <SettingsCard settings={studio.settings} categories={categories} onSaved={refresh} />
+                <RecordingsCard initial={studio.saveRecordings} />
+              </>
+            )}
             {tab === "obs" && <IngestCard ingest={studio.ingest} />}
             {tab === "actions" && (
               <>

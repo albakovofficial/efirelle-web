@@ -40,6 +40,9 @@ export interface ContinueWatchingDto {
   recording: RecordingDto;
 }
 
+/** Запись есть, если автор включил «Сохранять эфиры» и не удалил её. */
+const SAVED = "s.save_recording AND s.recording_deleted_at IS NULL";
+
 /** Досмотренной считается запись, до конца которой осталось меньше этого. */
 const FINISHED_TAIL_SECONDS = 30;
 /** Начатой — запись, просмотренная хотя бы столько. */
@@ -90,7 +93,7 @@ export class RecordingService {
        FROM stream_sessions s JOIN categories cat ON cat.id = s.category_id
        LEFT JOIN watch_progress p ON p.session_id = s.id AND p.user_id = $3
        WHERE s.channel_id = $1 AND s.ended_at IS NOT NULL AND s.started_at > now() - make_interval(hours => $2)
-         AND s.ended_at - s.started_at > interval '1 minute'
+         AND s.ended_at - s.started_at > interval '1 minute' AND ${SAVED}
        ORDER BY s.started_at DESC LIMIT 20`,
       [channel.id, RECORDINGS_KEEP_HOURS, viewerId],
     );
@@ -109,7 +112,7 @@ export class RecordingService {
        WHERE p.user_id = $1 AND s.ended_at IS NOT NULL AND s.started_at > now() - make_interval(hours => $2)
          AND p.position_seconds >= $3
          AND p.position_seconds < EXTRACT(EPOCH FROM s.ended_at - s.started_at) - $4
-         AND u.banned_at IS NULL
+         AND u.banned_at IS NULL AND ${SAVED}
        ORDER BY p.updated_at DESC LIMIT $5`,
       [viewerId, RECORDINGS_KEEP_HOURS, STARTED_SECONDS, FINISHED_TAIL_SECONDS, limit],
     );
@@ -128,11 +131,26 @@ export class RecordingService {
     const saved = await this.ctx.db.pool.query(
       `INSERT INTO watch_progress (user_id, session_id, position_seconds)
        SELECT $1, s.id, LEAST($3, EXTRACT(EPOCH FROM s.ended_at - s.started_at)::int) FROM stream_sessions s
-       WHERE s.id = $2::bigint AND s.ended_at IS NOT NULL
+       WHERE s.id = $2::bigint AND s.ended_at IS NOT NULL AND ${SAVED}
        ON CONFLICT (user_id, session_id) DO UPDATE SET position_seconds = EXCLUDED.position_seconds, updated_at = now()`,
       [viewerId, sessionId, Math.max(0, Math.round(positionSeconds))],
     );
     if (saved.rowCount === 0) throw notFound("Запись не найдена");
+  }
+
+  /** Автор (или администратор) удаляет запись: она пропадает у всех, вместе с «Продолжить просмотр». */
+  async deleteRecording(actor: { id: string; role: string }, sessionId: string): Promise<void> {
+    if (!/^\d{1,18}$/.test(sessionId)) throw notFound("Запись не найдена");
+    const session = await this.ctx.db.one<{ channel_id: string }>(
+      "SELECT channel_id FROM stream_sessions WHERE id = $1::bigint AND ended_at IS NOT NULL AND recording_deleted_at IS NULL",
+      [sessionId],
+    );
+    if (!session) throw notFound("Запись не найдена");
+    if (actor.role !== "admin" && actor.id !== session.channel_id) throw forbidden();
+    await this.ctx.db.transaction(async (client) => {
+      await client.query("UPDATE stream_sessions SET recording_deleted_at = now() WHERE id = $1::bigint", [sessionId]);
+      await client.query("DELETE FROM watch_progress WHERE session_id = $1::bigint", [sessionId]);
+    });
   }
 
   private toRecording(row: RecordingRow, username: string, displayName: string): RecordingDto {

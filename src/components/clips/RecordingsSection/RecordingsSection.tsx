@@ -18,8 +18,37 @@ const FINISHED_TAIL_SECONDS = 30;
  * Записи прошлых эфиров (смотрятся здесь же, с места остановки) и клипы канала.
  * Ссылка «Продолжить просмотр» с главной открывает нужную запись (?recording=<id>).
  */
-export function RecordingsSection({ recordings, clips }: { recordings: Recording[]; clips: Clip[] }) {
+export function RecordingsSection({
+  recordings: initialRecordings,
+  clips,
+  canDelete = false,
+}: {
+  recordings: Recording[];
+  clips: Clip[];
+  /** Автор канала: у записей кнопка «Удалить». */
+  canDelete?: boolean;
+}) {
+  const [recordings, setRecordings] = useState(initialRecordings);
   const [playing, setPlaying] = useState<Recording | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => setRecordings(initialRecordings), [initialRecordings]);
+
+  async function remove(recording: Recording) {
+    if (!window.confirm(`Удалить запись «${recording.title}»? Зрители больше не смогут её посмотреть.`)) return;
+    setDeleting(recording.id);
+    try {
+      await api.deleteRecording(recording.id);
+      setRecordings((list) => list.filter((item) => item.id !== recording.id));
+      if (playing?.id === recording.id) setPlaying(null);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось удалить запись");
+    } finally {
+      setDeleting(null);
+    }
+  }
   const lastSaved = useRef(0);
 
   useEffect(() => {
@@ -45,7 +74,7 @@ export function RecordingsSection({ recordings, clips }: { recordings: Recording
           </AutoGrid>
         </Section>
       )}
-      {recordings.length > 0 && (
+      {(recordings.length > 0 || error) && (
         <Section id="recordings" title="Записи эфиров" subtitle="Хранятся 3 дня после эфира" size="sm">
           {playing && (
             <div className={styles.player}>
@@ -53,6 +82,9 @@ export function RecordingsSection({ recordings, clips }: { recordings: Recording
                 key={playing.id}
                 src={playing.url}
                 controls
+                /* Записи смотрят здесь: без «Скачать» в меню плеера и по правой кнопке. */
+                controlsList="nodownload"
+                onContextMenu={(event) => event.preventDefault()}
                 autoPlay
                 playsInline
                 className={styles.video}
@@ -72,7 +104,7 @@ export function RecordingsSection({ recordings, clips }: { recordings: Recording
           )}
           <ul className={styles.list}>
             {recordings.map((recording) => (
-              <li key={recording.id}>
+              <li key={recording.id} className={styles.item}>
                 <button
                   type="button"
                   className={`${styles.row} ${playing?.id === recording.id ? styles.active : ""}`}
@@ -87,9 +119,21 @@ export function RecordingsSection({ recordings, clips }: { recordings: Recording
                     </span>
                   </span>
                 </button>
+                {canDelete && (
+                  <button
+                    type="button"
+                    className={styles.delete}
+                    onClick={() => void remove(recording)}
+                    disabled={deleting === recording.id}
+                    aria-label={`Удалить запись «${recording.title}»`}
+                  >
+                    {deleting === recording.id ? "Удаляем…" : "Удалить"}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
+          {error && <p role="alert" className={styles.error}>{error}</p>}
         </Section>
       )}
     </>

@@ -100,7 +100,9 @@ export class LiveService {
         return null;
       }
       const session = await this.ctx.db.one<{ id: string }>(
-        "INSERT INTO stream_sessions (channel_id, title, category_id) VALUES ($1, $2, $3) RETURNING id::text",
+        // «Сохранять эфиры» запоминается для этого эфира (можно включить и во время эфира).
+        `INSERT INTO stream_sessions (channel_id, title, category_id, save_recording)
+         SELECT $1, $2, $3, save_recordings FROM channels WHERE user_id = $1 RETURNING id::text`,
         [channel.user_id, channel.title, channel.category_id],
         client,
       );

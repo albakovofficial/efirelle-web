@@ -183,3 +183,18 @@
   height: 28px;
   object-fit: contain;
 }
+
+/* «Сохранять эфиры»: переключатель с подписью. */
+.switchRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.switch {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-accent);
+}

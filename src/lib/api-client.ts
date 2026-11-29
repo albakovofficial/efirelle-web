@@ -76,6 +76,8 @@ export const api = {
   clip: (id: string) => call<{ clip: Clip }>(`/api/clips/${id}`),
   viewClip: (id: string) => call<{ ok: true }>(`/api/clips/${id}/view`, "POST", {}),
   deleteClip: (id: string) => call<{ ok: true }>(`/api/clips/${id}`, "DELETE"),
+  deleteRecording: (id: string) => call<{ ok: true }>(`/api/recordings/${id}`, "DELETE"),
+  setSaveRecordings: (save: boolean) => call<{ saveRecordings: boolean }>("/api/studio/recordings", "PUT", { save }),
   raid: (target: string) => call<{ ok: true; viewers: number }>("/api/studio/raid", "POST", { target }),
 
   resolveReport: (id: string, action: "dismiss" | "delete_message" | "ban_user") =>

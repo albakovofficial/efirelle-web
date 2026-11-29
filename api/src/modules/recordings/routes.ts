@@ -33,6 +33,13 @@ export function registerRecordingRoutes(app: FastifyInstance, channels: ChannelR
     return { ok: true };
   });
 
+  /** Удалить запись эфира — только автор канала. */
+  app.delete<IdParams>("/api/recordings/:id", async (request) => {
+    const viewer = requireViewer(request);
+    await recordings.deleteRecording(viewer, request.params.id);
+    return { ok: true };
+  });
+
   app.post<SlugParams>("/api/channels/:slug/clips", async (request) => {
     const viewer = requireViewer(request);
     const channel = await channels.bySlug(request.params.slug);

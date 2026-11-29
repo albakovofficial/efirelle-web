@@ -16,6 +16,7 @@ describe("Продолжить просмотр", () => {
     t = await createTestApp();
     streamer = await registerUser(t.app, { username: "vod" });
     fan = await registerUser(t.app);
+    await t.app.inject({ method: "PUT", url: "/api/studio/recordings", headers: auth(streamer), payload: { save: true } });
     await t.app.inject({ method: "POST", url: "/api/internal/media/ready?path=live/vod" });
     await t.app.inject({ method: "POST", url: "/api/internal/media/not-ready?path=live/vod" });
     const row = await t.ctx.db.one<{ id: string }>(

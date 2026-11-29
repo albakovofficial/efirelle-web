@@ -39,6 +39,7 @@ const banBody = z.object({
   minutes: z.number().int().min(1).max(60 * 24 * 30).nullable(),
 });
 const raidBody = z.object({ target: z.string().trim().toLowerCase().max(24) });
+const recordingsBody = z.object({ save: z.boolean() });
 
 /** Студия автора: настройки эфира, ключ для OBS, прогнозы, моменты, модерация, рейды. */
 export function registerStudioRoutes(
@@ -125,6 +126,8 @@ export function registerStudioRoutes(
     return {
       ...channels.toStatus(channel),
       settings: { title: channel.title, categoryId: channel.category_id, tags: channel.tags },
+      saveRecordings: (await ctx.db.one<{ save_recordings: boolean }>("SELECT save_recordings FROM channels WHERE user_id = $1", [viewer.id]))!
+        .save_recordings,
       ingest: {
         server: ctx.config.rtmpUrl,
         // OBS: «Сервер» — server, «Ключ потока» — streamKey.
@@ -151,6 +154,24 @@ export function registerStudioRoutes(
       viewer.id,
     ]);
     return channels.toStatus((await channels.byId(viewer.id))!);
+  });
+
+  /**
+   * «Сохранять эфиры»: включено — после эфира остаётся запись (3 дня), зрители пересматривают и перематывают её.
+   * Переключили во время эфира — решение действует и на него.
+   */
+  app.put("/api/studio/recordings", async (request) => {
+    const viewer = requireViewer(request);
+    const { save } = parse(recordingsBody, request.body);
+    await ctx.db.transaction(async (client) => {
+      await client.query("UPDATE channels SET save_recordings = $1 WHERE user_id = $2", [save, viewer.id]);
+      await client.query(
+        `UPDATE stream_sessions SET save_recording = $1
+         WHERE id = (SELECT current_session_id FROM channels WHERE user_id = $2 AND live_since IS NOT NULL)`,
+        [save, viewer.id],
+      );
+    });
+    return { saveRecordings: save };
   });
 
   /** Новый ключ эфира: старый сразу перестаёт работать. */

@@ -73,3 +73,45 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Строка записи и «Удалить» для автора канала. */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.item > .row {
+  flex: 1;
+  min-width: 0;
+}
+
+.delete {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  color: #a1222b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.delete:hover {
+  background: color-mix(in srgb, #d9303a 12%, var(--color-surface-muted));
+}
+
+.delete:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #a1222b;
+}

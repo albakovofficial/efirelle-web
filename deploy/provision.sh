@@ -76,6 +76,8 @@ fi
 if ! grep -q '^TEST_STREAM=' "$API_ENV"; then
   printf '# Круглосуточный тестовый эфир на канале efirelle_test (1 — включён, 0 — выключен).\nTEST_STREAM=1\n' >>"$API_ENV"
   step "Тестовый эфир 24/7 включён"
+  # API уже перезапущен выкладкой до этого шага — без перезапуска новая настройка не подхватится.
+  API_ENV_CHANGED=1
 fi
 
 # --- Картинки пользователей и записи эфиров -------------------------------------
@@ -193,7 +195,7 @@ fi
 
 systemctl daemon-reload
 systemctl enable efirelle-api mediamtx >/dev/null 2>&1
-systemctl is-active --quiet efirelle-api || systemctl start efirelle-api
+if [ "${API_ENV_CHANGED:-0}" = 1 ]; then systemctl restart efirelle-api; else systemctl is-active --quiet efirelle-api || systemctl start efirelle-api; fi
 if [ "${MEDIAMTX_CHANGED:-0}" = 1 ]; then systemctl restart mediamtx; else systemctl is-active --quiet mediamtx || systemctl start mediamtx; fi
 
 # Если на сервере включён файрвол — открываем приём эфиров по RTMP.

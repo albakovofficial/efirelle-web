@@ -255,6 +255,8 @@ export interface HomeFeed {
 
 export interface Studio extends ChannelStatus {
   settings: { title: string; categoryId: string; tags: string[] };
+  /** «Сохранять эфиры»: после эфира остаётся запись. */
+  saveRecordings: boolean;
   ingest: { server: string; streamKey: string };
   prediction: Prediction | null;
   bans: { slug: string; name: string; until: string | null }[];
