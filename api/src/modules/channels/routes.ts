@@ -91,13 +91,15 @@ export function registerChannelRoutes(
    */
   app.get("/api/me/live", async (request) => {
     const viewer = requireViewer(request);
-    const row = await ctx.db.one<{ live_since: Date | null; paused_at: Date | null }>(
-      "SELECT live_since, paused_at FROM channels WHERE user_id = $1",
+    const row = await ctx.db.one<{ live_since: Date | null; paused_at: Date | null; seconds: number | null }>(
+      "SELECT live_since, paused_at, floor(extract(epoch FROM now() - live_since))::int AS seconds FROM channels WHERE user_id = $1",
       [viewer.id],
     );
     return {
       live: row?.live_since != null,
       since: row?.live_since?.toISOString() ?? null,
+      // Сколько идёт эфир по часам сервера: часы на компьютере автора могут отставать.
+      seconds: row?.seconds ?? null,
       paused: row?.paused_at != null,
     };
   });

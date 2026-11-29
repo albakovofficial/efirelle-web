@@ -7,6 +7,7 @@ import { channelHref } from "@/lib/routes";
 import styles from "./GoLiveButton.module.css";
 
 type LiveState = { live: boolean; since: string | null; paused: boolean };
+type LiveResponse = LiveState & { seconds: number | null };
 
 /** Как часто спрашивать, не начался ли эфир (в том числе из OBS или приложения). */
 const POLL_MS = 10_000;
@@ -33,7 +34,12 @@ export function GoLiveButton({ slug, className }: { slug: string; className?: st
       if (document.visibilityState !== "visible") return;
       api
         .myLive()
-        .then((next) => !stopped && setState(next))
+        // Начало эфира — по часам этого компьютера: сервер говорит, сколько эфир уже идёт.
+        .then((next: LiveResponse) => {
+          if (stopped) return;
+          const since = next.seconds != null ? new Date(Date.now() - next.seconds * 1000).toISOString() : next.since;
+          setState({ live: next.live, since, paused: next.paused });
+        })
         .catch(() => undefined);
     };
     load();

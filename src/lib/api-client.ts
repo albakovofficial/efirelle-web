@@ -26,7 +26,7 @@ export const api = {
   studioActivity: () =>
     call<{ items: { kind: string; id: string; who: string | null; text: string | null; at: string }[]; newFollowers: number }>("/api/studio/activity"),
   endStream: () => call<{ ok: true }>("/api/studio/end", "POST", {}),
-  myLive: () => call<{ live: boolean; since: string | null; paused: boolean }>("/api/me/live"),
+  myLive: () => call<{ live: boolean; since: string | null; seconds: number | null; paused: boolean }>("/api/me/live"),
   register: (data: { email: string; password: string; username: string; displayName: string }) =>
     call<AuthResult>("/api/auth/register", "POST", data),
   login: (data: { email: string; password: string }) => call<AuthResult>("/api/auth/login", "POST", data),

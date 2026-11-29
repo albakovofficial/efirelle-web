@@ -15,7 +15,7 @@ describe("Свой эфир: кнопка «В эфире» на сайте и �
   after(() => t.close());
 
   it("пока эфира нет — не в эфире", async () => {
-    assert.deepEqual(await status(), { live: false, since: null, paused: false });
+    assert.deepEqual(await status(), { live: false, since: null, seconds: null, paused: false });
   });
 
   it("OBS начал эфир — в эфире и с какого времени", async () => {
@@ -24,6 +24,7 @@ describe("Свой эфир: кнопка «В эфире» на сайте и �
     assert.equal(body.live, true);
     assert.equal(body.paused, false);
     assert.ok(Date.now() - new Date(body.since).getTime() < 60_000);
+    assert.ok(body.seconds >= 0 && body.seconds < 60);
   });
 
   it("гостю — нужно войти", async () => {

@@ -88,3 +88,11 @@
   font-weight: 700;
   color: var(--color-ink);
 }
+
+/* Код ошибки плеера — мелко, для поддержки. */
+.detail {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.6;
+}

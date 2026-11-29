@@ -18,6 +18,8 @@ interface HlsVideoProps {
   label: string;
   /** Поток пропал (эфир закончился или сеть) — родитель решает, что показать. */
   onStatusChange?: (status: "loading" | "playing" | "error" | "unsupported") => void;
+  /** Почему поток не читается (код ошибки плеера) — мелко под сообщением, чтобы было что прислать в поддержку. */
+  onErrorDetail?: (detail: string) => void;
 }
 
 /** Попыток переподключиться к потоку — с паузой до 5 секунд это около полутора минут. */
@@ -30,7 +32,7 @@ const MAX_RESTARTS = 6;
  * остальным браузерам поток подаёт hls.js (подгружается только когда нужен).
  */
 export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVideo(
-  { src, muted, paused = false, frozen = false, label, onStatusChange },
+  { src, muted, paused = false, frozen = false, label, onStatusChange, onErrorDetail },
   ref,
 ) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -43,6 +45,9 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
   /** Плеер пересоздаётся с нуля, когда поток перестал читаться; счётчик сбрасывается, как только видео пошло. */
   const [attempt, setAttempt] = useState(0);
   const restartsRef = useRef(0);
+  const errorDetailRef = useRef("");
+  const onErrorDetailRef = useRef(onErrorDetail);
+  onErrorDetailRef.current = onErrorDetail;
 
   useImperativeHandle(ref, () => ({
     get element() {
@@ -74,6 +79,7 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
     const restart = () => {
       if (destroyed) return;
       if (restartsRef.current >= MAX_RESTARTS) {
+        onErrorDetailRef.current?.(errorDetailRef.current);
         setStatus("error");
         return;
       }
@@ -86,6 +92,8 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
 
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
       const onError = () => {
+        const error = video.error;
+        errorDetailRef.current = error ? `media ${error.code}${error.message ? `: ${error.message}` : ""}` : "media";
         if (!frozenRef.current) restart();
       };
       video.addEventListener("error", onError);
@@ -121,6 +129,7 @@ export const HlsVideo = forwardRef<HlsVideoHandle, HlsVideoProps>(function HlsVi
             return;
           }
           if (!data.fatal || frozenRef.current) return;
+          errorDetailRef.current = [data.details, data.error?.message, data.response?.code].filter(Boolean).join(" · ");
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < MAX_NETWORK_RETRIES) {
             networkRetries += 1;
             const manifestFailed =
