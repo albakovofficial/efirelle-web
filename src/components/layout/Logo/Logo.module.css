@@ -12,23 +12,23 @@
   line-height: 1;
 }
 
-/* Полоски «ll»: высокая — основной синий, низкая — бирюзовая волна. */
+/* Полоски «ll» толщиной со штрих букв: высокая — основной синий, низкая — бирюзовая волна. */
 .bar {
   display: inline-block;
-  width: 0.12em;
-  border-radius: 0.06em;
+  width: 0.16em;
+  border-radius: 0.08em;
 }
 
 .barTall {
-  height: 0.74em;
-  margin: 0 0.03em 0 0.05em;
+  height: 0.84em;
+  margin: 0 0.035em 0 0.06em;
   background: #2f5bde; /* цвета знака не меняются в тёмной теме */
 }
 
 .barShort {
   position: relative;
-  height: 0.46em;
-  margin: 0 0.06em 0 0.03em;
+  height: 0.54em;
+  margin: 0 0.07em 0 0.035em;
   background: #22c3e6;
 }
 
@@ -37,9 +37,9 @@
   content: "";
   position: absolute;
   left: 0;
-  bottom: calc(100% + 0.06em);
-  width: 0.12em;
-  height: 0.12em;
+  bottom: calc(100% + 0.07em);
+  width: 0.16em;
+  height: 0.16em;
   border-radius: 50%;
   background: #d9303a;
 }
