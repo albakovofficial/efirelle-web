@@ -4,6 +4,7 @@ import { Database } from "./db/database.js";
 import { migrate } from "./db/migrate.js";
 import { createMailer } from "./lib/mailer.js";
 import { Uploads } from "./lib/uploads.js";
+import { TestStream } from "./modules/media/test-stream.js";
 import { ChatHub } from "./realtime/hub.js";
 
 /** Как часто сверять идущие эфиры с медиасервером и записывать пики зрителей. */
@@ -38,7 +39,10 @@ const thumbnailsTimer = setInterval(() => {
   services.live.finishExpiredPauses().catch((error: unknown) => app.log.error(error));
 }, THUMBNAILS_INTERVAL_MS);
 
+const testStream = new TestStream(ctx);
+
 async function shutdown(): Promise<void> {
+  testStream.stop();
   clearInterval(timer);
   clearInterval(thumbnailsTimer);
   clearInterval(activityTimer);
@@ -50,3 +54,7 @@ process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
 await app.listen({ port: config.port, host: config.host });
+// Публикация проверяет ключ через этот API — запускаем, когда он уже слушает.
+if (config.testStream) {
+  testStream.start().catch((error: unknown) => app.log.error(error, "Тестовый эфир не запустился"));
+}

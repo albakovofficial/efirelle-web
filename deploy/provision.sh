@@ -68,6 +68,16 @@ if ! command -v ffmpeg >/dev/null; then
   DEBIAN_FRONTEND=noninteractive apt-get install -yq ffmpeg >/dev/null && step "ffmpeg установлен" || step "ОШИБКА: ffmpeg не установился"
 fi
 
+# --- Тестовый эфир 24/7 (канал efirelle_test): шрифт для часов и надписи -------------
+if [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ]; then
+  DEBIAN_FRONTEND=noninteractive apt-get install -yq fonts-dejavu-core >/dev/null && step "Шрифт для тестового эфира установлен" || step "ОШИБКА: шрифт не установился"
+fi
+# Выключить: TEST_STREAM=0 в $API_ENV и systemctl restart efirelle-api.
+if ! grep -q '^TEST_STREAM=' "$API_ENV"; then
+  printf '# Круглосуточный тестовый эфир на канале efirelle_test (1 — включён, 0 — выключен).\nTEST_STREAM=1\n' >>"$API_ENV"
+  step "Тестовый эфир 24/7 включён"
+fi
+
 # --- Картинки пользователей и записи эфиров -------------------------------------
 install -d -o "$APP_USER" -g "$APP_USER" -m 755 /var/lib/efirelle/uploads
 id -u mediamtx >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin mediamtx
@@ -125,6 +135,11 @@ paths:
   # Перекодированные качества: публикует наш ffmpeg, записывать не нужно.
   "~^variants/":
     record: no
+  # Тестовый эфир 24/7 — без записи, чтобы не занимать диск.
+  live/efirelle_test:
+    record: no
+    runOnReady: 'curl -fsS -X POST "http://127.0.0.1:4000/api/internal/media/ready?path=$MTX_PATH"'
+    runOnNotReady: 'curl -fsS -X POST "http://127.0.0.1:4000/api/internal/media/not-ready?path=$MTX_PATH"'
   all_others:
     runOnReady: 'curl -fsS -X POST "http://127.0.0.1:4000/api/internal/media/ready?path=$MTX_PATH"'
     runOnNotReady: 'curl -fsS -X POST "http://127.0.0.1:4000/api/internal/media/not-ready?path=$MTX_PATH"'

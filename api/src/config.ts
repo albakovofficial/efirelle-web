@@ -24,6 +24,8 @@ export interface Config {
    * 0 — завершать сразу. Остановленный кнопкой эфир заканчивается без ожидания.
    */
   liveGraceSeconds: number;
+  /** Круглосуточный тестовый эфир на канале efirelle_test (TEST_STREAM=1). */
+  testStream: boolean;
   isProduction: boolean;
 }
 
@@ -77,6 +79,7 @@ export function loadConfig(): Config {
     recordingsDir: process.env.RECORDINGS_DIR ?? "/var/lib/efirelle/recordings",
     playbackUrl: process.env.PLAYBACK_URL ?? "http://127.0.0.1:9996",
     liveGraceSeconds: Number(process.env.LIVE_GRACE_SECONDS ?? 600),
+    testStream: process.env.TEST_STREAM === "1",
     isProduction: process.env.NODE_ENV === "production",
   };
 }
