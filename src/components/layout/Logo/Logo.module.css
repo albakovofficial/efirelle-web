@@ -21,14 +21,14 @@
 
 .barTall {
   height: 0.84em;
-  margin: 0 0.035em 0 0.06em;
+  margin: 0 0.05em 0 0.11em;
   background: #2f5bde; /* цвета знака не меняются в тёмной теме */
 }
 
 .barShort {
   position: relative;
   height: 0.54em;
-  margin: 0 0.07em 0 0.035em;
+  margin: 0 0.12em 0 0.05em;
   background: #22c3e6;
 }
 
