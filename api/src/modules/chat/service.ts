@@ -1,6 +1,7 @@
 import type { AppContext, Viewer } from "../../context.js";
 import { badRequest, forbidden, HttpError, notFound, tooManyRequests } from "../../lib/http.js";
 import { isTextAllowed } from "../../lib/profanity.js";
+import { initials } from "../../lib/text.js";
 import type { ModerationService } from "../moderation/service.js";
 import type { MomentService } from "../moments/service.js";
 
@@ -18,6 +19,9 @@ export interface ChatMessageDto {
   author: string;
   authorSlug: string;
   authorId: string;
+  /** Аватарка автора: инициалы и картинка, если загружена. */
+  initials: string;
+  avatarUrl: string | null;
   tone: string;
   badge?: ChatBadgeDto;
   text: string;
@@ -35,6 +39,7 @@ interface MessageRow {
   username: string;
   display_name: string;
   tone: string;
+  avatar_url: string | null;
   role: "user" | "admin";
   user_created_at: Date;
   reply_id: string | null;
@@ -44,7 +49,7 @@ interface MessageRow {
 
 const MESSAGE_SELECT = `
   SELECT m.id::text, m.channel_id, m.user_id, m.text, m.created_at,
-         u.username, u.display_name, u.tone, u.role, u.created_at AS user_created_at,
+         u.username, u.display_name, u.tone, u.avatar_url, u.role, u.created_at AS user_created_at,
          r.id::text AS reply_id, ru.display_name AS reply_author, r.text AS reply_text
   FROM chat_messages m JOIN users u ON u.id = m.user_id
   LEFT JOIN chat_messages r ON r.id = m.reply_to_id AND r.deleted_at IS NULL
@@ -204,6 +209,8 @@ export class ChatService {
       author: row.display_name,
       authorSlug: row.username,
       authorId: row.user_id,
+      initials: initials(row.display_name),
+      avatarUrl: row.avatar_url,
       tone: row.tone,
       ...(badge ? { badge } : {}),
       text: row.text,
